@@ -1,0 +1,197 @@
+import { kindOf, portType } from './catalog'
+import type { Bundle, Cable, Device, Place, Port, Project } from './types'
+
+export const list = (p: Project) => Object.values(p.devices)
+export const childrenOf = (p: Project, id: string) =>
+  list(p).filter((d) => d.place.at === 'slot' && d.place.parentId === id)
+export const slotCount = (d: Device) => (d.holder ? d.holder.rows * d.holder.cols.length : 0)
+
+/** The rack a device ends up in, following its mount. null = off the rack. */
+export function rackOf(p: Project, d: Device): string | null {
+  if (d.place.at === 'rack') return d.place.rackId
+  if (d.place.at === 'slot') {
+    const parent = p.devices[d.place.parentId]
+    return parent && parent.place.at === 'rack' ? parent.place.rackId : null
+  }
+  return null
+}
+
+/** Why a device cannot go there, or '' when it can. */
+export function placeProblem(p: Project, d: Device, place: Place): string {
+  if (place.at === 'off') return ''
+  if (place.at === 'slot') {
+    const parent = p.devices[place.parentId]
+    if (!parent?.holder || place.slot < 0 || place.slot >= slotCount(parent)) return 'That slot does not exist.'
+    if (parent.id === d.id) return 'Gear cannot sit inside itself.'
+    if (d.holder) return 'A mount cannot sit inside another mount.'
+    const taken = childrenOf(p, parent.id).find((c) => c.id !== d.id && c.place.at === 'slot' && c.place.slot === place.slot)
+    return taken ? `${taken.name} is already in that slot.` : ''
+  }
+  const rack = p.racks.find((r) => r.id === place.rackId)
+  if (!rack) return 'That rack does not exist.'
+  if (place.u < 1 || place.u + d.u - 1 > rack.units) return `It does not fit within ${rack.units}U there.`
+  const hit = list(p).find((o) => {
+    if (o.id === d.id || o.place.at !== 'rack' || o.place.rackId !== rack.id) return false
+    const overlap = place.u < o.place.u + o.u && o.place.u < place.u + d.u
+    return overlap && (d.fullDepth || o.fullDepth || o.place.face === place.face)
+  })
+  return hit ? `${hit.name} is in the way.` : ''
+}
+export const fits = (p: Project, d: Device, place: Place) => placeProblem(p, d, place) === ''
+
+/** Highest free spot in the given rack, else in any rack. */
+export function firstFree(p: Project, d: Device, preferRack?: string): Place | null {
+  const racks = [...p.racks].sort((a, b) => Number(b.id === preferRack) - Number(a.id === preferRack))
+  for (const r of racks)
+    for (let u = r.units - d.u + 1; u >= 1; u--) {
+      const place: Place = { at: 'rack', rackId: r.id, u, face: d.place.face }
+      if (fits(p, d, place)) return place
+    }
+  return null
+}
+
+export const bundleOf = (p: Project, id: string): Bundle => ({ root: p.devices[id], children: childrenOf(p, id) })
+
+/** Drop cables whose ports are gone. */
+export function pruneCables(p: Project) {
+  const ports = new Set(list(p).flatMap((d) => d.ports.map((x) => x.id)))
+  p.cables = p.cables.filter((c) => ports.has(c.a) && ports.has(c.b))
+}
+
+export function removeDevice(p: Project, id: string) {
+  for (const c of childrenOf(p, id)) delete p.devices[c.id]
+  delete p.devices[id]
+  pruneCables(p)
+}
+
+/** Resize a slot grid, keeping gear at its row and column. Returns a problem instead of losing gear. */
+export function resizeHolder(p: Project, id: string, rows: number, cols: number): string {
+  const d = p.devices[id]
+  const h = d.holder
+  if (!h) return ''
+  const old = h.cols.length
+  const kids = childrenOf(p, id)
+  const at = (c: Device) => { const s = c.place.at === 'slot' ? c.place.slot : 0; return [Math.floor(s / old), s % old] }
+  const lost = kids.find((c) => at(c)[0] >= rows || at(c)[1] >= cols)
+  if (lost) return `Move ${lost.name} out of its slot first.`
+  for (const c of kids) { const [r, k] = at(c); if (c.place.at === 'slot') c.place.slot = r * cols + k }
+  h.rows = rows
+  h.cols = Array.from({ length: cols }, (_, i) => h.cols[i] ?? 1)
+  return ''
+}
+
+export const tallest = (p: Project, rackId: string) =>
+  Math.max(1, ...list(p).map((d) => (d.place.at === 'rack' && d.place.rackId === rackId ? d.place.u + d.u - 1 : 1)))
+
+/* ---------- ports and cables ---------- */
+
+export interface PortRef { port: Port; device: Device }
+export function portIndex(p: Project): Map<string, PortRef> {
+  const m = new Map<string, PortRef>()
+  for (const device of list(p)) for (const port of device.ports) m.set(port.id, { port, device })
+  return m
+}
+export const typeName = (p: Port) => (p.type === 'custom' && p.customType ? p.customType : portType(p.type).name)
+
+/** Highest speed named in the text, in Mb/s. "10/100/1000 Mb" is 1000. 0 = unknown. */
+export function speedOf(text: string): number {
+  const m = /((?:\d+(?:\.\d+)?\s*\/\s*)*\d+(?:\.\d+)?)\s*([gmt])/i.exec(text)
+  if (!m) return 0
+  const scale = { m: 1, g: 1000, t: 1e6 }[m[2].toLowerCase() as 'm' | 'g' | 't']
+  return Math.max(...m[1].split('/').map(Number)) * scale
+}
+
+const ADAPTS = new Set(['usb|hdmi', 'usb|dp', 'usb|rj45', 'dp|hdmi', 'sas|sata', 'mains|iec-c13', 'mains|iec-c19', 'iec-c13|iec-c19', 'lc|sfp', 'rj45|serial', 'dc|usb', 'dc|mains', 'mains|usb', 'dp|vga', 'hdmi|vga'].map((x) => x.split('|').sort().join('|')))
+
+export interface Finding { level: 'warn' | 'info'; text: string }
+export function checkCable(a: Port, b: Port): Finding[] {
+  const out: Finding[] = []
+  const ta = portType(a.type), tb = portType(b.type)
+  if (a.power && a.power === b.power) out.push({ level: 'warn', text: a.power === 'in' ? 'Both ends take power; neither supplies it.' : 'Both ends supply power.' })
+  const custom = ta.family === 'custom' || tb.family === 'custom'
+  if (ta.family !== tb.family && !custom && [a, b].some((x) => x.power === 'in') && [a, b].some((x) => !x.power)) out.push({ level: 'warn', text: 'One end takes power, but the other does not supply it.' })
+  if (ta.family !== tb.family && !custom) {
+    const pair = [ta.family, tb.family].sort().join('|')
+    if (ADAPTS.has(pair)) out.push({ level: 'info', text: `${typeName(a)} to ${typeName(b)} needs the right cable or adapter.` })
+    else out.push({ level: 'warn', text: `${typeName(a)} does not plug into ${typeName(b)}.` })
+  }
+  const sa = speedOf(a.speed), sb = speedOf(b.speed)
+  if (sa && sb && sa !== sb) out.push({ level: 'info', text: `Limited to ${sa < sb ? a.speed : b.speed} by the slower port.` })
+  return out
+}
+
+/** Why these two ports cannot be joined, or ''. */
+export function connectProblem(p: Project, a: string, b: string, ignore?: string): string {
+  const idx = portIndex(p)
+  const pa = idx.get(a), pb = idx.get(b)
+  if (!pa || !pb) return 'Choose a port at both ends.'
+  if (a === b) return 'A cable needs two different ports.'
+  for (const r of [pa, pb])
+    if (!r.port.multi && p.cables.some((c) => c.id !== ignore && (c.a === r.port.id || c.b === r.port.id)))
+      return `${r.device.name} ${r.port.name} is already in use. Unplug it first, or allow several cables on that port.`
+  return ''
+}
+
+export const cableDefaults = (a: Port, b: Port): Pick<Cable, 'type' | 'color'> => {
+  const t = portType((a.power || portType(a.type).family === 'custom') && !b.power ? b.type : a.type)
+  return a.power && b.power ? { type: 'Power', color: '#22262b' } : { type: t.cable, color: t.color }
+}
+
+/* ---------- power ---------- */
+
+export interface Watts { idle: number; avg: number; max: number }
+const add = (a: Watts, b: Watts, k = 1): Watts => ({ idle: a.idle + b.idle * k, avg: a.avg + b.avg * k, max: a.max + b.max * k })
+const zero: Watts = { idle: 0, avg: 0, max: 0 }
+
+export function ownPower(p: Project, d: Device): Watts {
+  const drives = d.drives ? d.drives.bays.reduce((s, b) => s + (b.filled ? b.watts : 0), 0) : 0
+  const idle = d.power.idle + drives
+  const max = Math.max(d.power.max + drives, idle)
+  return { idle, max, avg: idle + (max - idle) * (p.settings.load / 100) }
+}
+export const totalPower = (p: Project, devices = list(p)) => devices.reduce((s, d) => add(s, ownPower(p, d)), zero)
+export const monthlyCost = (p: Project, watts: number) => (watts / 1000) * 24 * (365 / 12) * p.settings.rate
+
+/**
+ * Load on everything with a capacity. Power flows along cables from "supplies power" ports to "takes power" ports;
+ * gear with several feeds splits its draw evenly between them.
+ */
+export function supplyLoads(p: Project): Map<string, { load: Watts; fed: number }> {
+  const idx = portIndex(p)
+  const feeds = new Map<string, string[]>() // consumer -> supplier per cable
+  for (const c of p.cables) {
+    const a = idx.get(c.a), b = idx.get(c.b)
+    if (!a || !b || a.device.id === b.device.id) continue
+    const out = a.port.power === 'out' && b.port.power !== 'out' ? a : b.port.power === 'out' && a.port.power !== 'out' ? b : null
+    if (!out) continue
+    const into = out === a ? b : a
+    feeds.set(into.device.id, [...(feeds.get(into.device.id) ?? []), out.device.id])
+  }
+  const consumers = new Map<string, { id: string; share: number }[]>()
+  for (const [id, from] of feeds)
+    for (const s of from) consumers.set(s, [...(consumers.get(s) ?? []), { id, share: 1 / from.length }])
+  const below = (id: string, path: Set<string>): Watts => {
+    let sum = zero
+    for (const c of consumers.get(id) ?? []) {
+      if (path.has(c.id)) continue // loop
+      const own = ownPower(p, p.devices[c.id])
+      sum = add(sum, add(own, below(c.id, new Set([...path, c.id]))), c.share)
+    }
+    return sum
+  }
+  const result = new Map<string, { load: Watts; fed: number }>()
+  for (const d of list(p)) {
+    const supply = kindOf(d.kind).supply || consumers.has(d.id)
+    if (!supply && !d.power.capacity) continue
+    const down = below(d.id, new Set([d.id]))
+    result.set(d.id, { load: kindOf(d.kind).supply ? down : add(ownPower(p, d), down), fed: consumers.get(d.id)?.length ?? 0 })
+  }
+  return result
+}
+
+/* ---------- storage ---------- */
+export const rawTb = (devices: Device[]) =>
+  devices.reduce((s, d) => s + (d.drives?.bays.reduce((t, b) => t + (b.filled ? b.tb : 0), 0) ?? 0), 0)
+
+export const num = (n: number, digits = 0) => n.toLocaleString(undefined, { maximumFractionDigits: digits })
+export const watts = (n: number) => `${num(n, n < 10 ? 1 : 0)} W`

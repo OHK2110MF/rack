@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest'
+import { copyBundle, makeDevice, makeProject } from '../src/model/make'
+import { KINDS } from '../src/model/catalog'
+import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder } from '../src/model/rules'
+import { exampleProject } from '../src/model/example'
+import { readProject } from '../src/model/normalize'
+import type { Device, Project } from '../src/model/types'
+
+const inRack = (p: Project, d: Device, u: number, face: 'front' | 'rear' = 'front') => {
+  d.place = { at: 'rack', rackId: p.racks[0].id, u, face }; p.devices[d.id] = d; return d
+}
+const piMount = () => {
+  const p = makeProject()
+  const m = inRack(p, makeDevice('mount'), 5)
+  const pis = [0, 1, 2].map((slot) => { const d = makeDevice('sbc', { name: `pi${slot}`, place: { at: 'slot', parentId: m.id, slot, face: 'front' } }); p.devices[d.id] = d; return d })
+  return { p, m, pis }
+}
+
+describe('placing gear', () => {
+  it('refuses overlaps and gear that sticks out of the rack', () => {
+    const p = makeProject()
+    inRack(p, makeDevice('computer'), 3) // 2U: units 3 and 4
+    const one = makeDevice('blank', { fullDepth: true })
+    const at = (u: number) => fits(p, one, { at: 'rack', rackId: p.racks[0].id, u, face: 'front' })
+    expect([2, 3, 4, 5].map(at)).toEqual([true, false, false, true])
+    expect(at(0)).toBe(false); expect(at(12)).toBe(true); expect(at(13)).toBe(false)
+  })
+  it('lets shallow gear share a unit front and rear, but not full-depth gear', () => {
+    const p = makeProject()
+    inRack(p, makeDevice('switch'), 1)
+    const rear = { at: 'rack', rackId: p.racks[0].id, u: 1, face: 'rear' } as const
+    expect(fits(p, makeDevice('pdu'), rear)).toBe(true)
+    expect(fits(p, makeDevice('ups'), rear)).toBe(false)
+  })
+  it('holds three Pis in one 1U mount, each its own device', () => {
+    const { p, m, pis } = piMount()
+    expect(m.u).toBe(1)
+    expect(childrenOf(p, m.id)).toHaveLength(3)
+    expect(rackOf(p, pis[2])).toBe(p.racks[0].id)
+    expect(placeProblem(p, makeDevice('sbc'), { at: 'slot', parentId: m.id, slot: 1, face: 'front' })).toContain('pi1')
+    expect(fits(p, makeDevice('mount'), { at: 'slot', parentId: m.id, slot: 1, face: 'front' })).toBe(false)
+  })
+  it('finds no spot when the rack is full', () => {
+    const p = makeProject()
+    inRack(p, makeDevice('computer', { u: 12 }), 1)
+    expect(firstFree(p, makeDevice('blank'))).toBeNull()
+  })
+})
+
+describe('mount slots', () => {
+  it('keeps gear at its row and column when the grid grows', () => {
+    const { p, m, pis } = piMount()
+    expect(resizeHolder(p, m.id, 2, 4)).toBe('')
+    expect(pis.map((d) => d.place.at === 'slot' && d.place.slot)).toEqual([0, 1, 2])
+  })
+  it('refuses to shrink over gear', () => {
+    const { p, m } = piMount()
+    expect(resizeHolder(p, m.id, 1, 2)).toContain('pi2')
+    expect(m.holder!.cols).toHaveLength(3)
+  })
+})
+
+describe('copy and delete', () => {
+  it('copies a mount with everything in it and shares no ids', () => {
+    const { p, m } = piMount()
+    const c = copyBundle(bundleOf(p, m.id))
+    const ids = (ds: Device[]) => ds.flatMap((d) => [d.id, ...d.ports.map((x) => x.id)])
+    const old = new Set(ids(Object.values(p.devices)))
+    expect(c.children).toHaveLength(3)
+    expect(ids([c.root, ...c.children]).some((i) => old.has(i))).toBe(false)
+    expect(c.children.every((k) => k.place.at === 'slot' && k.place.parentId === c.root.id)).toBe(true)
+  })
+  it('deletes a mount with its contents and their cables', () => {
+    const p = exampleProject()
+    const m = Object.values(p.devices).find((d) => d.name === 'Pi mount')!
+    const [n, c] = [Object.keys(p.devices).length, p.cables.length]
+    removeDevice(p, m.id)
+    expect(Object.keys(p.devices)).toHaveLength(n - 4)
+    expect(p.cables).toHaveLength(c - 3)
+  })
+})
+
+describe('starting points', () => {
+  it('keeps every port on the face', () => {
+    for (const k of KINDS) for (const q of makeDevice(k.key).ports) {
+      expect(q.x, k.key).toBeGreaterThan(0); expect(q.x).toBeLessThan(1); expect(q.y).toBeGreaterThan(0); expect(q.y).toBeLessThan(1)
+    }
+  })
+})
+
+describe('reading files', () => {
+  it('round-trips a project unchanged', () => {
+    const p = exampleProject()
+    expect(readProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
+  })
+  it('rejects something that is not a project', () => {
+    for (const bad of [null, 3, [], {}, { racks: 'x', devices: {} }]) expect(() => readProject(bad)).toThrow('not a rack project')
+  })
+  it('repairs damaged data instead of failing', () => {
+    const p = exampleProject() as unknown as { racks: { units: unknown }[]; devices: Record<string, unknown>; cables: unknown[] }
+    p.devices.junk = { u: 'huge', color: 'url(x)', ports: [null, { type: 'nope', x: 1e9 }], place: { at: 'slot', parentId: 'gone', slot: 2 }, power: { idle: -5 } }
+    p.cables.push({ a: 'gone', b: 'gone' }, null)
+    const out = readProject(p)
+    const junk = Object.values(out.devices).find((d) => d.ports.some((q) => q.type === 'custom'))!
+    expect(junk).toMatchObject({ u: 1, color: '#2b3136', place: { at: 'off' }, power: { idle: 0 } })
+    expect(out.cables).toHaveLength(p.cables.length - 2)
+  })
+  it('moves overlapping gear off the rack rather than dropping it', () => {
+    const p = makeProject()
+    inRack(p, makeDevice('computer'), 1); inRack(p, makeDevice('computer'), 2)
+    const out = Object.values(readProject(p).devices)
+    expect(out.map((d) => d.place.at).sort()).toEqual(['off', 'rack'])
+  })
+})

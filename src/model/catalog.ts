@@ -1,0 +1,78 @@
+import type { PowerRole } from './types'
+
+export interface PortType { key: string; name: string; w: number; h: number; family: string; power?: PowerRole; cable: string; color: string }
+
+const p = (key: string, name: string, w: number, h: number, family: string, cable: string, color: string, power?: PowerRole): PortType =>
+  ({ key, name, w, h, family, cable, color, power })
+
+/** Connector shapes only (sizes in mm). Anything else is "custom". */
+export const PORT_TYPES: PortType[] = [
+  p('rj45', 'RJ45', 13, 11.5, 'rj45', 'Cat 6', '#2f7de1'),
+  p('sfp', 'SFP', 14, 9.5, 'sfp', 'Fiber OM4', '#19b5b0'),
+  p('sfpplus', 'SFP+', 14, 9.5, 'sfp', 'DAC', '#5b6470'),
+  p('sfp28', 'SFP28', 14, 9.5, 'sfp', 'DAC', '#5b6470'),
+  p('qsfp', 'QSFP+ / QSFP28', 19, 9.5, 'qsfp', 'DAC', '#5b6470'),
+  p('lc', 'Fiber LC', 12, 7, 'lc', 'Fiber OM4', '#19b5b0'),
+  p('usba', 'USB-A', 13, 6, 'usb', 'USB', '#8b5cf6'),
+  p('usbc', 'USB-C', 9.5, 4, 'usb', 'USB', '#8b5cf6'),
+  p('usbb', 'USB-B', 9, 8.5, 'usb', 'USB', '#8b5cf6'),
+  p('usbmicro', 'Micro / Mini USB', 8, 3.6, 'usb', 'USB', '#8b5cf6'),
+  p('tb', 'Thunderbolt', 9.5, 4, 'usb', 'Thunderbolt', '#8b5cf6'),
+  p('hdmi', 'HDMI', 15, 6, 'hdmi', 'HDMI', '#d6469a'),
+  p('minihdmi', 'Mini / Micro HDMI', 9, 4, 'hdmi', 'HDMI', '#d6469a'),
+  p('dp', 'DisplayPort', 16, 6, 'dp', 'DisplayPort', '#d6469a'),
+  p('vga', 'VGA', 22, 10, 'vga', 'VGA', '#d6469a'),
+  p('serial', 'Serial (DB9)', 22, 10, 'serial', 'Serial', '#9aa3ad'),
+  p('sata', 'SATA', 13, 4, 'sata', 'SATA', '#d93a3a'),
+  p('sasint', 'Mini-SAS internal', 17, 7, 'sas', 'SAS', '#e07b1f'),
+  p('sasext', 'Mini-SAS external', 22, 9, 'sas', 'SAS', '#e07b1f'),
+  p('coax', 'Coax', 10, 10, 'coax', 'Coax', '#9aa3ad'),
+  p('rj11', 'RJ11', 10, 9, 'rj11', 'Phone', '#9aa3ad'),
+  p('audio', 'Audio 3.5 mm', 7, 7, 'audio', 'Audio', '#9aa3ad'),
+  p('c14', 'C14 inlet', 24, 17, 'iec-c13', 'Power', '#22262b', 'in'),
+  p('c13', 'C13 outlet', 24, 17, 'iec-c13', 'Power', '#22262b', 'out'),
+  p('c20', 'C20 inlet', 28, 20, 'iec-c19', 'Power', '#22262b', 'in'),
+  p('c19', 'C19 outlet', 28, 20, 'iec-c19', 'Power', '#22262b', 'out'),
+  p('mainsout', 'Mains outlet', 25, 25, 'mains', 'Power', '#22262b', 'out'),
+  p('mainsin', 'Mains plug', 20, 16, 'mains', 'Power', '#22262b', 'in'),
+  p('dcin', 'DC barrel in', 9, 9, 'dc', 'DC power', '#22262b', 'in'),
+  p('dcout', 'DC barrel out', 9, 9, 'dc', 'DC power', '#22262b', 'out'),
+  p('atx', 'ATX / PSU lead', 26, 10, 'atx', 'Power', '#22262b', 'out'),
+  p('custom', 'Custom', 13, 10, 'custom', 'Custom', '#9aa3ad'),
+]
+const byKey = new Map(PORT_TYPES.map((t) => [t.key, t]))
+export const portType = (key: string): PortType => byKey.get(key) ?? byKey.get('custom')!
+
+export const SPEEDS = ['10/100 Mb', '10/100/1000 Mb', '10 Mb', '100 Mb', '1 Gb', '2.5 Gb', '5 Gb', '10 Gb', '25 Gb', '40 Gb', '100 Gb', 'USB 2.0', '5 Gb USB', '10 Gb USB', '6 Gb SAS', '12 Gb SAS']
+export const CABLE_TYPES = ['Cat 5e', 'Cat 6', 'Cat 6a', 'Cat 7', 'Cat 8', 'DAC', 'AOC', 'Fiber OM3', 'Fiber OM4', 'Fiber OS2', 'USB', 'Thunderbolt', 'SATA', 'SAS', 'HDMI', 'DisplayPort', 'VGA', 'KVM', 'Serial', 'Coax', 'Power', 'DC power', 'Custom']
+export const SWATCHES = ['#2f7de1', '#19b5b0', '#2e9e4f', '#f2b705', '#e07b1f', '#d93a3a', '#d6469a', '#8b5cf6', '#22262b', '#9aa3ad', '#f4f5f3']
+
+export interface SpecDef { key: string; label: string; options?: string[] }
+const s = (key: string, label: string, options?: string[]): SpecDef => ({ key, label, options })
+const net = [s('hostname', 'Hostname'), s('ip', 'IP address')]
+const cooling = s('cooling', 'Cooling', ['Fanless', 'Fanned'])
+const computer = [s('cpu', 'CPU'), s('ram', 'RAM'), s('storage', 'Storage'), s('gpu', 'GPU'), s('board', 'Motherboard'), s('nic', 'Network card'), s('psu', 'Power supply'), s('os', 'Operating system'), ...net]
+
+export interface Kind { key: string; name: string; hint: string; specs: SpecDef[]; supply?: boolean }
+export const KINDS: Kind[] = [
+  { key: 'computer', name: 'Computer', hint: 'Server, workstation, NAS', specs: computer },
+  { key: 'sbc', name: 'Small computer', hint: 'Pi, mini PC, thin client', specs: computer },
+  { key: 'switch', name: 'Switch', hint: 'Managed or not, any port count', specs: [s('managed', 'Management', ['Unmanaged', 'Smart managed', 'Managed']), cooling, s('poe', 'PoE budget'), s('capacity', 'Switching capacity'), s('vlans', 'VLANs'), ...net] },
+  { key: 'router', name: 'Router / firewall', hint: 'Including wireless', specs: [s('cpu', 'CPU'), s('ram', 'RAM'), s('storage', 'Storage'), cooling, s('os', 'Firmware / OS'), s('wan', 'WAN'), ...net] },
+  { key: 'patch', name: 'Patch panel', hint: 'Front and rear jacks', specs: [s('category', 'Category', ['Cat 5e', 'Cat 6', 'Cat 6a', 'Fiber', 'Keystone', 'Mixed'])] },
+  { key: 'drives', name: 'HDD bay', hint: 'Disk shelf, JBOD, hot-swap cage', specs: [s('controller', 'Controller / HBA'), s('backplane', 'Backplane'), s('raid', 'RAID / pool layout'), cooling] },
+  { key: 'mount', name: 'Mount', hint: '3D printed holders, Pi racks', specs: [s('material', 'Material'), s('source', 'Model file / link')] },
+  { key: 'shelf', name: 'Shelf', hint: 'Small gear side by side', specs: [s('maxload', 'Max load')] },
+  { key: 'psu', name: 'Power supply', hint: 'ATX, DC or bench supply', supply: true, specs: [s('efficiency', 'Efficiency'), s('rails', 'Rails / voltage'), cooling] },
+  { key: 'ups', name: 'UPS', hint: 'Battery backup', supply: true, specs: [s('va', 'VA rating'), s('battery', 'Battery'), s('runtime', 'Runtime')] },
+  { key: 'pdu', name: 'PDU', hint: 'Outlet strip, switched or metered', supply: true, specs: [s('type', 'Type', ['Basic', 'Metered', 'Switched']), s('input', 'Input')] },
+  { key: 'outlet', name: 'Wall outlet', hint: 'Power or network, off the rack', supply: true, specs: [s('circuit', 'Circuit / breaker')] },
+  { key: 'blank', name: 'Blank panel', hint: 'Filler or cable manager', specs: [] },
+  { key: 'custom', name: 'Custom', hint: 'Start empty, build anything', specs: [] },
+]
+const kinds = new Map(KINDS.map((k) => [k.key, k]))
+export const kindOf = (key: string): Kind => kinds.get(key) ?? kinds.get('custom')!
+
+export const U = 44.45
+export const RACK_19 = 482.6
+export const RACK_10 = 254
