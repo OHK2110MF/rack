@@ -93,6 +93,11 @@ describe('reading files', () => {
     const p = exampleProject()
     expect(readProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
   })
+  it('updates the older USB speed names', () => {
+    const p = makeProject(), d = makeDevice('sbc')
+    d.ports[1].speed = '5 Gb USB'; p.devices[d.id] = d
+    expect(readProject(p).devices[d.id].ports[1].speed).toBe('USB 3.0 (5 Gb)')
+  })
   it('rejects something that is not a project', () => {
     for (const bad of [null, 3, [], {}, { racks: 'x', devices: {} }]) expect(() => readProject(bad)).toThrow('not a rack project')
   })

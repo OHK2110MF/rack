@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeDevice, makePorts, makeProject, uid } from '../src/model/make'
-import { checkCable, connectProblem, monthlyCost, ownPower, rawTb, speedOf, supplyLoads, totalPower } from '../src/model/rules'
+import { checkCable, connectProblem, monthlyCost, ownPower, rawTb, speedOf, supplyLoads, totalPower, usbColor } from '../src/model/rules'
 import type { Device, Project } from '../src/model/types'
 
 const port = (type: string, speed = '') => makePorts({ n: 1, type, speed })[0]
@@ -11,6 +11,16 @@ const link = (p: Project, from: Device, to: Device, n = 0) =>
 describe('cable checks', () => {
   it('reads speeds the way people write them', () => {
     expect(['10/100/1000 Mb', '2.5 Gb', '100 mbps', '10G', 'fast'].map(speedOf)).toEqual([1000, 2500, 100, 10000, 0])
+  })
+  it('knows USB generations by name and colors them as real ports are', () => {
+    expect(['USB 1.1', 'USB 2.0', 'USB 3.0', 'USB 3.2 Gen 1', 'USB 3.1 Gen 2', 'USB 3.2 Gen 2x2', 'USB4'].map(speedOf)).toEqual([12, 480, 5000, 5000, 10000, 20000, 40000])
+    const [white, black, blue, teal, red, yellow] = ['USB 1.1', 'USB 2.0', 'USB 3.0 (5 Gb)', 'USB 3.1 (10 Gb)', 'USB 3.2 (20 Gb)', 'USB always on'].map(usbColor)
+    expect(new Set([white, black, blue, teal, red, yellow]).size).toBe(6)
+    expect(usbColor('USB 3.2 Gen 2')).toBe(teal)
+    expect(usbColor('')).toBe(black)
+  })
+  it('does not take cables in a card reader', () => {
+    expect(checkCable(port('sd'), port('usba'))[0].text).toContain('memory card')
   })
   it('accepts matching connectors', () => {
     expect(checkCable(port('rj45', '1 Gb'), port('rj45', '10/100/1000 Mb'))).toEqual([])

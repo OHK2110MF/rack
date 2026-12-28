@@ -1,12 +1,19 @@
 import { memo } from 'react'
 import { portType } from '../model/catalog'
 import { slotRects } from '../model/layout'
+import { usbColor } from '../model/rules'
 import type { Decor, Device, Port, Side } from '../model/types'
 
 /** Dark or light ink, whichever reads on the given color. */
 export function inkOn(hex: string) {
   const n = parseInt(hex.slice(1), 16)
   return ((n >> 16) * 299 + ((n >> 8) & 255) * 587 + (n & 255) * 114) / 1000 > 140 ? '#14181a' : '#f4f5f3'
+}
+
+/** HDMI outline: full width on top, sloping in to a narrower bottom. */
+const hdmi = (w: number, h: number) => {
+  const x = -w / 2, y = -h / 2, s = w * 0.15
+  return `M${x} ${y}h${w}v${h * 0.5}l${-s} ${h * 0.5}h${-(w - 2 * s)}l${-s} ${-h * 0.5}z`
 }
 
 export function PortGlyph({ port, plug }: { port: Port; plug?: string }) {
@@ -38,13 +45,23 @@ export function PortGlyph({ port, plug }: { port: Port; plug?: string }) {
     case 'vga': case 'serial':
       art = <><path d={`M${x + 1} ${y}h${w - 2}l1 2l-2 ${h - 2}h${-(w - 4)}l-2 ${-(h - 2)}z`} fill={rim} /><rect x={x + 3.5} y={y + 2} width={w - 7} height={h - 4} rx={2} fill="#2c4f8f" /></>
       break
+    case 'hdmi':
+      art = <><path d={hdmi(w, h)} fill={rim} stroke={rim} strokeWidth={0.6} strokeLinejoin="round" /><path d={hdmi(w - 1.8, h - 1.6)} fill={hole} /><rect x={-w * 0.3} y={-0.5} width={w * 0.6} height={1} fill="#59636a" /></>
+      break
+    case 'card':
+      art = <><rect x={x} y={y} width={w} height={h} rx={0.8} fill={rim} /><rect x={x + 0.8} y={y + 0.8} width={w - 1.6} height={h - 1.6} rx={0.3} fill={hole} /><path d={`M${-w * 0.14} ${y + 0.8}h${w * 0.28}`} stroke="#c9a227" strokeWidth={0.7} /></>
+      break
     case 'usb':
-      art = <><rect x={x} y={y} width={w} height={h} rx={h < 5 ? h / 2 : 0.8} fill={rim} /><rect x={x + 0.9} y={y + 0.9} width={w - 1.8} height={h - 1.8} rx={h < 5 ? h / 2 : 0.4} fill={hole} /><rect x={x + 2} y={h > 5 ? y + 1.3 : -0.4} width={w - 4} height={h > 5 ? h * 0.3 : 0.8} fill={h > 5 ? '#4b7fd1' : rim} /></>
+      if (port.type === 'usbb') {
+        art = <><path d={`M${x + 2} ${y}h${w - 4}l2 2v${h - 2}h${-w}v${-(h - 2)}z`} fill={rim} /><path d={`M${x + 2.3} ${y + 1}h${w - 4.6}l1.300 1.300v${h - 3.3}h${-(w - 2)}v${-(h - 3.3)}z`} fill={hole} /><rect x={-w * 0.2} y={-h * 0.14} width={w * 0.4} height={h * 0.4} fill={usbColor(port.speed)} /></>
+        break
+      }
+      art = <><rect x={x} y={y} width={w} height={h} rx={h < 5 ? h / 2 : 0.8} fill={rim} /><rect x={x + 0.9} y={y + 0.9} width={w - 1.8} height={h - 1.8} rx={h < 5 ? h / 2 : 0.4} fill={hole} /><rect x={x + 2} y={h > 5 ? y + 1.3 : -0.4} width={w - 4} height={h > 5 ? h * 0.3 : 0.8} fill={h > 5 ? usbColor(port.speed) : rim} /></>
       break
     default:
       art = <><rect x={x} y={y} width={w} height={h} rx={1} fill={rim} /><rect x={x + 1.1} y={y + 1.1} width={w - 2.2} height={h - 2.2} rx={0.6} fill={hole} /></>
   }
-  return <>{art}{plug && <rect x={x + 1.8} y={y + 1} width={w - 3.6} height={h - 2} rx={1.2} fill={plug} stroke="#fff" strokeOpacity={0.55} strokeWidth={0.6} />}</>
+  return <>{art}{plug && t.family === 'hdmi' && <path d={hdmi(w - 1.8, h - 1.2)} fill={plug} stroke="#fff" strokeOpacity={0.55} strokeWidth={0.6} />}{plug && t.family !== 'hdmi' && <rect x={x + 1.8} y={y + 1} width={w - 3.6} height={h - 2} rx={1.2} fill={plug} stroke="#fff" strokeOpacity={0.55} strokeWidth={0.6} />}</>
 }
 
 function DecorArt({ d, w, h }: { d: Decor; w: number; h: number }) {

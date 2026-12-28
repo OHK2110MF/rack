@@ -26,6 +26,9 @@ export const PORT_TYPES: PortType[] = [
   p('sata', 'SATA', 13, 4, 'sata', 'SATA', '#d93a3a'),
   p('sasint', 'Mini-SAS internal', 17, 7, 'sas', 'SAS', '#e07b1f'),
   p('sasext', 'Mini-SAS external', 22, 9, 'sas', 'SAS', '#e07b1f'),
+  p('sd', 'Card reader: SD', 26, 4.5, 'card', 'Custom', '#9aa3ad'),
+  p('microsd', 'Card reader: microSD', 13, 3, 'card', 'Custom', '#9aa3ad'),
+  p('cf', 'Card reader: CompactFlash', 44, 6, 'card', 'Custom', '#9aa3ad'),
   p('coax', 'Coax', 10, 10, 'coax', 'Coax', '#9aa3ad'),
   p('rj11', 'RJ11', 10, 9, 'rj11', 'Phone', '#9aa3ad'),
   p('audio', 'Audio 3.5 mm', 7, 7, 'audio', 'Audio', '#9aa3ad'),
@@ -43,7 +46,19 @@ export const PORT_TYPES: PortType[] = [
 const byKey = new Map(PORT_TYPES.map((t) => [t.key, t]))
 export const portType = (key: string): PortType => byKey.get(key) ?? byKey.get('custom')!
 
-export const SPEEDS = ['10/100 Mb', '10/100/1000 Mb', '10 Mb', '100 Mb', '1 Gb', '2.5 Gb', '5 Gb', '10 Gb', '25 Gb', '40 Gb', '100 Gb', 'USB 2.0', '5 Gb USB', '10 Gb USB', '6 Gb SAS', '12 Gb SAS']
+export const SPEEDS = ['10/100 Mb', '10/100/1000 Mb', '10 Mb', '100 Mb', '1 Gb', '2.5 Gb', '5 Gb', '10 Gb', '25 Gb', '40 Gb', '100 Gb', '6 Gb SAS', '12 Gb SAS']
+/** Names offered for USB ports, with the plastic color each one usually has. */
+export const USB_GENS = [
+  ['USB 1.1', 'USB 1.1, white'],
+  ['USB 2.0', 'USB 2.0, black'],
+  ['USB 3.0 (5 Gb)', 'USB 3.0 / 5 Gb, blue'],
+  ['USB 3.1 (10 Gb)', 'USB 3.1 / 10 Gb, teal'],
+  ['USB 3.2 (20 Gb)', 'USB 3.2 / 20 Gb, red'],
+  ['USB4 (40 Gb)', 'USB4 / 40 Gb'],
+  ['USB always on', 'Always-on charging, yellow'],
+] as const
+/** A sensible speed to start from when a connector is chosen. */
+export const startSpeed = (key: string) => ({ usb: 'USB 3.0 (5 Gb)', rj45: '1 Gb', sfp: '10 Gb', qsfp: '40 Gb', sas: '12 Gb SAS' })[portType(key).family] ?? ''
 export const CABLE_TYPES = ['Cat 5e', 'Cat 6', 'Cat 6a', 'Cat 7', 'Cat 8', 'DAC', 'AOC', 'Fiber OM3', 'Fiber OM4', 'Fiber OS2', 'USB', 'Thunderbolt', 'SATA', 'SAS', 'HDMI', 'DisplayPort', 'VGA', 'KVM', 'Serial', 'Coax', 'Power', 'DC power', 'Custom']
 export const SWATCHES = ['#2f7de1', '#19b5b0', '#2e9e4f', '#f2b705', '#e07b1f', '#d93a3a', '#d6469a', '#8b5cf6', '#22262b', '#9aa3ad', '#f4f5f3']
 

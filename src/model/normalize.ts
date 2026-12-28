@@ -37,7 +37,7 @@ function port(v: unknown): Port {
   const o = obj(v)
   return {
     id: id(o.id), group: id(o.group), name: str(o.name, 'Port'), type: PORT_TYPES.some((t) => t.key === o.type) ? str(o.type) : 'custom',
-    customType: str(o.customType), speed: str(o.speed), power: (['in', 'out'].includes(str(o.power)) ? o.power : '') as PowerRole,
+    customType: str(o.customType), speed: str(o.speed).replace(/^(5|10) Gb USB$/, (_, g) => (g === '5' ? 'USB 3.0 (5 Gb)' : 'USB 3.1 (10 Gb)')), power: (['in', 'out'].includes(str(o.power)) ? o.power : '') as PowerRole,
     multi: bool(o.multi), face: side(o.face), x: num(o.x, 0.5, 0, 1), y: num(o.y, 0.5, 0, 1),
   }
 }

@@ -81,11 +81,11 @@ export function makeDevice(kind: string, over: Partial<Device> = {}): Device {
   switch (k.key) {
     case 'computer':
       d.u = 2
-      add({ n: 2, type: 'usba', speed: '5 Gb USB' }, { n: 2, type: 'rj45', speed: '1 Gb', face: 'rear', name: 'LAN' }, { n: 4, type: 'usba', speed: '5 Gb USB', face: 'rear', name: 'Rear USB' }, { n: 1, type: 'hdmi', face: 'rear' }, { n: 1, type: 'c14', face: 'rear', name: 'Power in' })
+      add({ n: 2, type: 'usba', speed: 'USB 3.0 (5 Gb)' }, { n: 2, type: 'rj45', speed: '1 Gb', face: 'rear', name: 'LAN' }, { n: 4, type: 'usba', speed: 'USB 3.0 (5 Gb)', face: 'rear', name: 'Rear USB' }, { n: 1, type: 'hdmi', face: 'rear' }, { n: 1, type: 'c14', face: 'rear', name: 'Power in' })
       break
     case 'sbc':
       d.color = '#3b4a43'; d.offWidth = 120; d.label = { show: true, model: true, x: 0.05, y: 0.25, size: 8 }
-      add({ n: 1, type: 'rj45', speed: '1 Gb', name: 'LAN' }, { n: 2, type: 'usba', speed: '5 Gb USB' }, { n: 1, type: 'usbc', power: 'in', name: 'Power in', face: 'rear' })
+      add({ n: 1, type: 'rj45', speed: '1 Gb', name: 'LAN' }, { n: 2, type: 'usba', speed: 'USB 3.0 (5 Gb)' }, { n: 1, type: 'usbc', power: 'in', name: 'Power in', face: 'rear' })
       break
     case 'switch':
       d.fullDepth = false; d.specs = { managed: 'Unmanaged', cooling: 'Fanless' }

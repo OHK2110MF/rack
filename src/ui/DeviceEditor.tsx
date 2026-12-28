@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KINDS, kindOf, PORT_TYPES, portType, SPEEDS } from '../model/catalog'
+import { KINDS, kindOf, PORT_TYPES, portType, SPEEDS, startSpeed, USB_GENS } from '../model/catalog'
 import { faceSize } from '../model/layout'
 import { copyBundle, makeDecor, makeDevice, makeDrive, makePorts, tidyPorts, uid } from '../model/make'
 import { bundleOf, childrenOf, firstFree, ownPower, placeProblem, pruneCables, rawTb, removeDevice, resizeHolder, slotCount, supplyLoads, typeName, watts } from '../model/rules'
@@ -173,8 +173,8 @@ function Ports({ p, d, edit, side, setSide }: { p: Project; d: Device; edit: Edi
       <form className="adder" onSubmit={(e) => { e.preventDefault(); edit((t) => { t.ports.push(...makePorts({ n, type, speed, face: side, name: name.trim() || undefined })); tidy(t, side) }); setName('') }}>
         <div className="grid">
           <Num label="How many" min={1} max={96} value={n} onChange={setN} />
-          <Pick label="Connector" value={type} options={TYPE_OPTIONS} onChange={setType} />
-          <Text label="Speed" value={speed} options={SPEEDS} onChange={setSpeed} />
+          <Pick label="Connector" value={type} options={TYPE_OPTIONS} onChange={(v) => { setType(v); setSpeed(startSpeed(v)) }} />
+          <Speed type={type} value={speed} onChange={setSpeed} />
           <Text label="Name" placeholder={portType(type).name} value={name} onChange={setName} />
           <Pick label="Side" value={side} options={SIDES} onChange={setSide} />
         </div>
@@ -183,6 +183,20 @@ function Ports({ p, d, edit, side, setSide }: { p: Project; d: Device; edit: Edi
       <div className="row"><h3>Ports on this gear</h3><button type="button" onClick={() => edit((t) => { tidy(t, 'front'); tidy(t, 'rear') })}>Tidy up positions</button></div>
       {!groups.length && <p className="muted">No ports yet. Add some above, then drag them into place on the drawing.</p>}
       {groups.map((g) => <Group key={g[0].group} g={g} edit={edit} cut={cut} tidy={tidy} />)}
+    </>
+  )
+}
+
+/** USB ports choose a generation, which also sets their color; everything else takes any text. */
+function Speed({ type, value, onChange }: { type: string; value: string; onChange: (v: string) => void }) {
+  const family = portType(type).family
+  if (family === 'card') return null
+  if (family !== 'usb') return <Text label="Speed" value={value} options={SPEEDS} onChange={onChange} />
+  const known = USB_GENS.some(([k]) => k === value)
+  return (
+    <>
+      <Pick<string> label="USB generation" value={known ? value : 'own'} options={[...USB_GENS, ['own', 'Something else']]} onChange={(v) => onChange(v === 'own' ? '' : v)} />
+      {!known && <Text label="Speed" value={value} placeholder="Such as 3.2 Gen 2" onChange={onChange} />}
     </>
   )
 }
@@ -204,9 +218,9 @@ function Group({ g, edit, cut, tidy }: { g: Port[]; edit: Edit; cut: (fn: (t: De
       <summary><strong>{g.length} x {typeName(a)}</strong> <span className="muted">{[a.speed, a.face, g.length === 1 ? a.name : `${a.name} to ${g[g.length - 1].name}`].filter(Boolean).join(', ')}</span></summary>
       <div className="grid">
         <Num label="How many" min={1} max={96} value={g.length} onChange={setCount} />
-        <Pick label="Connector" value={a.type} options={TYPE_OPTIONS} onChange={(v) => each((q) => { q.type = v; q.power = portType(v).power ?? '' })} />
+        <Pick label="Connector" value={a.type} options={TYPE_OPTIONS} onChange={(v) => each((q) => { if (portType(q.type).family !== portType(v).family) q.speed = startSpeed(v); q.type = v; q.power = portType(v).power ?? '' })} />
         {a.type === 'custom' && <Text label="Connector name" value={a.customType} onChange={(v) => each((q) => { q.customType = v }, 'ct')} />}
-        <Text label="Speed" value={a.speed} options={SPEEDS} onChange={(v) => each((q) => { q.speed = v }, 'sp')} />
+        <Speed type={a.type} value={a.speed} onChange={(v) => each((q) => { q.speed = v }, 'sp')} />
         <Pick label="Side" value={a.face} options={SIDES} onChange={(v) => edit((t) => { t.ports.forEach((q) => { if (q.group === a.group) q.face = v }); tidy(t, v) })} />
         <Pick<PowerRole> label="Power" value={a.power} options={[['', 'Does not carry power'], ['in', 'Takes power'], ['out', 'Supplies power']]} onChange={(v) => each((q) => { q.power = v })} />
       </div>

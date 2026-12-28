@@ -93,10 +93,33 @@ export function portIndex(p: Project): Map<string, PortRef> {
 }
 export const typeName = (p: Port) => (p.type === 'custom' && p.customType ? p.customType : portType(p.type).name)
 
+/** USB generations by name, in Mb/s, for text that gives no speed. */
+function usbSpeed(text: string): number {
+  const t = text.toLowerCase()
+  if (!/usb|gen/.test(t)) return 0
+  if (/usb\s*4/.test(t)) return 40000
+  if (/2\s*x\s*2/.test(t)) return 20000
+  if (/gen\s*2/.test(t)) return 10000
+  if (/gen\s*1/.test(t)) return 5000
+  const v = /(\d)(?:\.(\d))?/.exec(t)
+  if (!v) return 0
+  return v[1] === '3' ? (v[2] === '1' ? 10000 : 5000) : v[1] === '2' ? 480 : v[1] === '1' ? 12 : 0
+}
+
+/** The usual color of the plastic inside a USB-A or USB-B port. */
+export function usbColor(speed: string): string {
+  if (/always|charg/i.test(speed)) return '#f2b705'
+  const mb = speedOf(speed)
+  if (mb >= 20000) return '#d62f2f'
+  if (mb >= 10000) return '#12a79d'
+  if (mb >= 5000) return '#2f6fd6'
+  return mb > 0 && mb <= 12 ? '#f1f1ec' : '#3a4045'
+}
+
 /** Highest speed named in the text, in Mb/s. "10/100/1000 Mb" is 1000. 0 = unknown. */
 export function speedOf(text: string): number {
-  const m = /((?:\d+(?:\.\d+)?\s*\/\s*)*\d+(?:\.\d+)?)\s*([gmt])/i.exec(text)
-  if (!m) return 0
+  const m = /((?:\d+(?:\.\d+)?\s*\/\s*)*\d+(?:\.\d+)?)\s*([gmt])(?!en)/i.exec(text)
+  if (!m) return usbSpeed(text)
   const scale = { m: 1, g: 1000, t: 1e6 }[m[2].toLowerCase() as 'm' | 'g' | 't']
   return Math.max(...m[1].split('/').map(Number)) * scale
 }
@@ -108,6 +131,7 @@ export function checkCable(a: Port, b: Port): Finding[] {
   const out: Finding[] = []
   const ta = portType(a.type), tb = portType(b.type)
   if (a.power && a.power === b.power) out.push({ level: 'warn', text: a.power === 'in' ? 'Both ends take power; neither supplies it.' : 'Both ends supply power.' })
+  if (ta.family === 'card' || tb.family === 'card') return [{ level: 'warn', text: 'A card reader takes a memory card, not a cable.' }]
   const custom = ta.family === 'custom' || tb.family === 'custom'
   if (ta.family !== tb.family && !custom && [a, b].some((x) => x.power === 'in') && [a, b].some((x) => !x.power)) out.push({ level: 'warn', text: 'One end takes power, but the other does not supply it.' })
   if (ta.family !== tb.family && !custom) {
