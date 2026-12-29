@@ -19,6 +19,11 @@ describe('cable checks', () => {
     expect(usbColor('USB 3.2 Gen 2')).toBe(teal)
     expect(usbColor('')).toBe(black)
   })
+  it('keeps camera and display ribbons apart', () => {
+    expect(checkCable(port('csi'), port('dsi'))[0].level).toBe('warn')
+    expect(checkCable(port('csi'), port('mipi'))[0].level).toBe('info')
+    expect(checkCable(port('csi'), port('csi'))).toEqual([])
+  })
   it('does not take cables in a card reader', () => {
     expect(checkCable(port('sd'), port('usba'))[0].text).toContain('memory card')
   })

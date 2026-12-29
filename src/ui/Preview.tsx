@@ -9,7 +9,7 @@ type Item = { key: string; name: string; x: number; y: number; w: number; h: num
 
 /** The device's face with every element draggable and keyboard-movable. */
 export function Preview({ project, device: d, side, picked, onPick, wholeGroup }: { project: Project; device: Device; side: Side; picked: string; onPick: (key: string) => void; wholeGroup: boolean }) {
-  const { w, h } = faceSize(project, d)
+  const { w, h } = faceSize(project, d, side)
   const svg = useRef<SVGSVGElement>(null)
   const drag = useRef<{ key: string; x: number; y: number; id: string } | null>(null)
 

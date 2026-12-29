@@ -51,8 +51,8 @@ input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(-
 .field .swatches input[type=color] { width: 44px; height: 28px; padding: 2px; }
 .swatch { width: 26px; height: 26px; padding: 0; border-radius: 50%; }
 .swatch[aria-pressed=true] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--ink); }
-.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; background: var(--raise); }
-.seg button { border: 0; border-radius: 0; background: none; }
+.seg { display: inline-flex; max-width: 100%; border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; background: var(--raise); }
+.seg button { flex: none; border: 0; border-radius: 0; background: none; }
 .seg button + button { border-left: 1px solid var(--line); }
 .seg button[aria-pressed=true] { background: var(--ink); color: var(--panel); }
 .seg button:focus-visible { outline-offset: -3px; }
@@ -141,6 +141,9 @@ input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(-
 .offrack > text { fill: var(--soft); }
 .outline rect { fill: none; pointer-events: none; stroke: #14181a; stroke-width: 5; }
 .outline rect + rect { stroke: var(--accent); stroke-width: 3; }
+.pullout { pointer-events: none; }
+.pullout path { fill: none; stroke: var(--accent); stroke-width: 2; }
+.pullout text { fill: #f4f5f3; }
 .ghost { pointer-events: none; }
 .ghost rect { fill: #2e9e4f; fill-opacity: .55; stroke: #fff; stroke-width: 2; }
 .ghost.bad rect { fill: #d03b3b; }

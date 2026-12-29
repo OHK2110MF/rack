@@ -124,7 +124,7 @@ export function speedOf(text: string): number {
   return Math.max(...m[1].split('/').map(Number)) * scale
 }
 
-const ADAPTS = new Set(['usb|hdmi', 'usb|dp', 'usb|rj45', 'dp|hdmi', 'sas|sata', 'mains|iec-c13', 'mains|iec-c19', 'iec-c13|iec-c19', 'lc|sfp', 'rj45|serial', 'dc|usb', 'dc|mains', 'mains|usb', 'dp|vga', 'hdmi|vga'].map((x) => x.split('|').sort().join('|')))
+const ADAPTS = new Set(['usb|hdmi', 'usb|dp', 'usb|rj45', 'dp|hdmi', 'sas|sata', 'mains|iec-c13', 'mains|iec-c19', 'iec-c13|iec-c19', 'lc|sfp', 'rj45|serial', 'dc|usb', 'dc|mains', 'mains|usb', 'csi|mipi', 'dsi|mipi', 'dp|vga', 'hdmi|vga'].map((x) => x.split('|').sort().join('|')))
 
 export interface Finding { level: 'warn' | 'info'; text: string }
 export function checkCable(a: Port, b: Port): Finding[] {

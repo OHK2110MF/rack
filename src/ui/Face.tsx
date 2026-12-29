@@ -51,6 +51,9 @@ export function PortGlyph({ port, plug }: { port: Port; plug?: string }) {
     case 'card':
       art = <><rect x={x} y={y} width={w} height={h} rx={0.8} fill={rim} /><rect x={x + 0.8} y={y + 0.8} width={w - 1.6} height={h - 1.6} rx={0.3} fill={hole} /><path d={`M${-w * 0.14} ${y + 0.8}h${w * 0.28}`} stroke="#c9a227" strokeWidth={0.7} /></>
       break
+    case 'csi': case 'dsi': case 'mipi':
+      art = <><rect x={x} y={y} width={w} height={h} rx={0.6} fill="#e9e5d8" /><rect x={x} y={h / 2 - 1.6} width={w} height={1.6} rx={0.4} fill="#4a4038" /><rect x={x + 1.5} y={y + 1} width={w - 3} height={1.3} fill={hole} />{Array.from({ length: Math.floor((w - 4) / 1.5) }, (_, i) => <rect key={i} x={x + 2.2 + i * 1.5} y={y + 1.2} width={0.6} height={0.9} fill="#c9a227" />)}</>
+      break
     case 'usb':
       if (port.type === 'usbb') {
         art = <><path d={`M${x + 2} ${y}h${w - 4}l2 2v${h - 2}h${-w}v${-(h - 2)}z`} fill={rim} /><path d={`M${x + 2.3} ${y + 1}h${w - 4.6}l1.300 1.300v${h - 3.3}h${-(w - 2)}v${-(h - 3.3)}z`} fill={hole} /><rect x={-w * 0.2} y={-h * 0.14} width={w * 0.4} height={h * 0.4} fill={usbColor(port.speed)} /></>
@@ -89,7 +92,8 @@ function labelRoom(d: Device, side: Side, w: number, h: number) {
   let end = w * 0.97
   const block = (x: number, y0: number, y1: number) => { if (x > d.label.x * w + 4 && x < end && y1 > y - half && y0 < y + half) end = x }
   for (const p of d.ports) if (p.face === side) { const t = portType(p.type); block(p.x * w - t.w / 2, p.y * h - t.h / 2, p.y * h + t.h / 2) }
-  const boxes = [...d.decor.filter((x) => x.face === side), ...(d.drives?.face === side ? [d.drives.region] : []), ...(d.holder ? [d.holder.region] : [])]
+  const ends = side === 'front' || side === 'rear'
+  const boxes = [...d.decor.filter((x) => x.face === side), ...(d.drives?.face === side ? [d.drives.region] : []), ...(d.holder && ends ? [d.holder.region] : [])]
   for (const b of boxes) block(b.x * w, b.y * h, (b.y + b.h) * h)
   return end - d.label.x * w - 3
 }
@@ -98,6 +102,7 @@ export interface FaceProps { device: Device; side: Side; w: number; h: number; p
 
 /** One face of a device, drawn in millimetres from its top-left corner. */
 export const Face = memo(function Face({ device: d, side, w, h, plugs, ears }: FaceProps) {
+  const ends = side === 'front' || side === 'rear'
   const pid = `${d.id}-${side}`
   const room = labelRoom(d, side, w, h)
   const lx = d.label.x * w, ly = d.label.y * h, size = d.label.size
@@ -115,12 +120,13 @@ export const Face = memo(function Face({ device: d, side, w, h, plugs, ears }: F
         {d.finish !== 'plain' && <rect width={w} height={h} fill={`url(#m${pid})`} />}
         <path d={`M0 .6H${w}`} stroke="#fff" strokeOpacity={0.22} strokeWidth={1.2} /><path d={`M0 ${h - 0.6}H${w}`} stroke="#000" strokeOpacity={0.4} strokeWidth={1.2} />
         {ears && [6, w - 6].flatMap((x) => [6.5, h - 6.5].map((y) => <ellipse key={`${x},${y}`} cx={x} cy={y} rx={3.2} ry={2.1} fill="#0c0e10" fillOpacity={0.75} stroke={ink} strokeOpacity={0.35} strokeWidth={0.5} />))}
-        {d.holder && slotRects(d.holder, w, h, side).map((r, i) => (
+        {d.holder && !ends && <><rect x={w * 0.04} y={h * 0.12} width={w * 0.92} height={h * 0.76} rx={2} fill={d.holder.frame} /><rect x={w * 0.04 + 2} y={h * 0.12 + 2} width={Math.max(1, w * 0.92 - 4)} height={Math.max(1, h * 0.76 - 4)} rx={1} fill="#0c0e10" fillOpacity={0.6} /></>}
+        {d.holder && ends && slotRects(d.holder, w, h, side).map((r, i) => (
           <g key={i}><rect x={r.x - 1.5} y={r.y - 1.5} width={r.w + 3} height={r.h + 3} fill={d.holder!.frame} /><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={1} fill="#0c0e10" fillOpacity={0.55} /></g>
         ))}
         {d.drives?.face === side && <Drives d={d} w={w} h={h} />}
         {d.decor.map((x) => x.face === side && <g key={x.id} transform={`translate(${x.x * w} ${x.y * h})`}><DecorArt d={x} w={w} h={h} /></g>)}
-        {d.label.show && room > size && (
+        {d.label.show && (ends || !d.holder) && room > size && (
           <g fill={d.textColor} className="face-label">
             <text x={lx} y={two ? ly - size * 0.42 : ly} fontSize={size} dominantBaseline="central" fontWeight={600}>{cut(d.name, room, size)}</text>
             {two && <text x={lx} y={ly + size * 0.62} fontSize={size * 0.72} dominantBaseline="central" fillOpacity={0.75}>{cut(d.model, room, size * 0.72)}</text>}

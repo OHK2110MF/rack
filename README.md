@@ -2,7 +2,7 @@
 
 Design homelab racks with your own gear. There is no product catalog: you enter each thing you own and the planner draws it.
 
-- **Racks:** any number, any height, 19 inch, 10 inch or custom width, front and rear.
+- **Racks:** any number, any height, 19 inch, 10 inch or custom width. See them from the front, rear, left or right; side views are open, and gear in mounts is pulled out beside the rack so nothing hides.
 - **Gear:** computers, switches, routers, patch panels, HDD bays, power supplies, UPSes, PDUs, blanks and fully custom items. Edit specs, ports, drives, power, colors and your own fields.
 - **Mounts and shelves:** a grid of slots, each holding a complete device. A 3D printed 1U mount with three Pis is one mount and three separate computers.
 - **Cables:** click one port, then another, on the same rack or across racks. Mismatched connectors get a warning.

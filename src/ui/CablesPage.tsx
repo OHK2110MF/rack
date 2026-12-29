@@ -5,13 +5,13 @@ import { uid } from '../model/make'
 import { cableDefaults, checkCable, connectProblem, list, portIndex, rackOf, typeName, type PortRef } from '../model/rules'
 import type { Cable, Project, View } from '../model/types'
 import { store } from '../store'
-import { Color, Seg, Text } from './fields'
+import { Color, Seg, Text, VIEWS } from './fields'
 import { ZoomButtons } from './RacksPage'
 import { Stage } from './Stage'
 import { useZoom } from './useZoom'
 
 export function CablesPage({ project: p, routing, setRouting }: { project: Project; routing: Routing; setRouting: (r: Routing) => void }) {
-  const [view, setView] = useState<View>('both')
+  const [view, setView] = useState<View>(() => (list(p).some((d) => d.ports.some((q) => q.face === 'left' || q.face === 'right')) ? 'all' : 'both'))
   const [pending, setPending] = useState<string | null>(null)
   const [sel, setSel] = useState('')
   const [query, setQuery] = useState('')
@@ -60,7 +60,7 @@ export function CablesPage({ project: p, routing, setRouting }: { project: Proje
     <div className="page cabling">
       <section className="work">
         <div className="toolbar">
-          <Seg label="Side shown" value={view} onChange={setView} options={[['both', 'Both sides'], ['front', 'Front'], ['rear', 'Rear']]} />
+          <Seg label="Side shown" value={view} onChange={setView} options={VIEWS} />
           <Seg label="Cable style" value={routing} onChange={setRouting} options={[['tidy', 'Tidy'], ['loose', 'Loose']]} />
           <ZoomButtons z={z} />
         </div>

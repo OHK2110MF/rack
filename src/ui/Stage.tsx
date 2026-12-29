@@ -37,7 +37,7 @@ export function Stage(s: StageProps) {
   const index = useMemo(() => portIndex(p), [p])
   const cableAt = useMemo(() => new Map(p.cables.flatMap((c) => [[c.a, c], [c.b, c]] as const)), [p.cables])
   const plugs = useMemo(() => new Map(p.cables.flatMap((c) => [[c.a, c.color], [c.b, c.color]] as const)), [p.cables])
-  const both = l.columns.some((c) => c.side === 'front') && l.columns.some((c) => c.side === 'rear')
+  const both = new Set(l.columns.map((c) => c.side)).size > 1
   const active = p.cables.find((c) => c.id === s.selectedCable)
 
   const portTip = (e: PointerEvent, id: string) => {
@@ -73,17 +73,24 @@ export function Stage(s: StageProps) {
           const picked = d.id === s.selectedDevice
           return (
             <g
-              key={f.key} transform={`translate(${f.x} ${f.y})`} className={`gear${picked ? ' picked' : ''}`} opacity={s.dragging === d.id ? 0.35 : 1}
+              key={f.key} transform={`translate(${f.x} ${f.y}) scale(${f.scale})`} className={`gear${picked ? ' picked' : ''}`} opacity={s.dragging === d.id ? 0.35 : 1}
               tabIndex={s.onDeviceDown ? 0 : undefined} role={s.onDeviceDown ? 'button' : undefined} aria-label={s.onDeviceDown ? `${d.name}, ${f.side}` : undefined} data-device={d.name}
               onPointerDown={(e) => { if (s.onDeviceDown) { e.stopPropagation(); setTip(null); s.onDeviceDown(e, f) } }}
               onKeyDown={(e) => s.onDeviceKey?.(e, d)}
               onPointerMove={(e) => { if (e.pointerType === 'mouse' && !s.onPort && !e.buttons) { e.stopPropagation(); deviceTip(e, d) } }}
               onPointerOut={() => setTip(null)}
             >
-              <Face device={d} side={f.side} w={f.w} h={f.h} plugs={plugs} ears={!f.parentId && !!l.columns[f.column].rack} />
+              <Face device={d} side={f.side} w={f.w / f.scale} h={f.h / f.scale} plugs={plugs} ears={!f.parentId && !!l.columns[f.column].rack} />
             </g>
           )
         })}
+
+        {l.pullouts.map((o) => (
+          <g key={o.key} className="pullout">
+            <path d={`M${o.from} ${o.label.y}H${o.x - 22}V${o.y + o.h / 2}H${o.x - 7}M${o.x - 2} ${o.y - 3}h-5v${o.h + 6}h5`} />
+            <text x={o.label.x} y={o.label.y} fontSize={11} textAnchor="middle" dominantBaseline="central">{o.label.w > 90 ? `${o.count} inside, shown at right` : o.count}</text>
+          </g>
+        ))}
 
         {s.cables && (
           <g className={s.onCable ? 'cables' : 'cables passive'}>
@@ -107,7 +114,7 @@ export function Stage(s: StageProps) {
           const spot = l.spots.get(q.id)
           if (!spot || spot.hidden) return null
           const cls = ['port-hit', q.id === s.pending && 'pending', s.pending && s.poor?.has(q.id) && 'poor', active && (active.a === q.id || active.b === q.id) && 'end'].filter(Boolean).join(' ')
-          return <rect key={q.id} className={cls} data-port={`${f.device.name}/${q.name}`} x={spot.x - t.w / 2 - 1} y={spot.y - t.h / 2 - 1} width={t.w + 2} height={t.h + 2} rx={2} onClick={() => s.onPort!(q.id)} onPointerMove={(e) => { if (e.pointerType === 'mouse') portTip(e, q.id) }} onPointerOut={() => setTip(null)} />
+          return <rect key={q.id} className={cls} data-port={`${f.device.name}/${q.name}`} x={spot.x - (t.w / 2 + 1) * f.scale} y={spot.y - (t.h / 2 + 1) * f.scale} width={(t.w + 2) * f.scale} height={(t.h + 2) * f.scale} rx={2} onClick={() => s.onPort!(q.id)} onPointerMove={(e) => { if (e.pointerType === 'mouse') portTip(e, q.id) }} onPointerOut={() => setTip(null)} />
         }))}
 
         {l.faces.map((f) => f.device.id === s.selectedDevice && <g key={f.key} className="outline"><rect x={f.x - 1.5} y={f.y - 1.5} width={f.w + 3} height={f.h + 3} rx={3} /><rect x={f.x - 1.5} y={f.y - 1.5} width={f.w + 3} height={f.h + 3} rx={3} /></g>)}
@@ -123,7 +130,8 @@ function Frame({ c, both, selected, onRack, empty }: { c: Column; both: boolean;
   const rack = c.rack
   const title = rack ? rack.name : 'Off the rack'
   const size = 21
-  const face = both ? (c.side === 'front' ? 'front' : 'rear') : c.side === 'rear' ? 'rear' : ''
+  const sideOn = c.side === 'left' || c.side === 'right'
+  const face = sideOn ? `${c.side} side` : both || c.side === 'rear' ? c.side : ''
   const open = () => rack && onRack?.(rack.id)
   const ty = c.y - FRAME - 36
   const max = Math.floor(c.w / (size * 0.72))
@@ -147,7 +155,8 @@ function Frame({ c, both, selected, onRack, empty }: { c: Column; both: boolean;
     <g className="rack" onClick={open}>
       {tag}
       <rect x={c.x - FRAME} y={c.y - FRAME} width={c.w + FRAME * 2} height={c.h + FRAME * 2} rx={4} fill={rack.color} />
-      <rect x={c.x} y={c.y} width={c.w} height={c.h} fill="#0b0d0e" fillOpacity={0.82} />
+      <rect x={c.x} y={c.y} width={c.w} height={c.h} fill="#0b0d0e" fillOpacity={sideOn ? 0.62 : 0.82} />
+      {sideOn && [[c.x, c.side === 'left' ? 'Rear' : 'Front', 'start'], [c.x + c.w, c.side === 'left' ? 'Front' : 'Rear', 'end']].map(([x, t, anchor]) => <text key={t} x={x} y={c.y - FRAME / 2} fontSize={13} fill="#f4f5f3" textAnchor={anchor as 'start' | 'end'} dominantBaseline="central">{t}</text>)}
       {Array.from({ length: rack.units }, (_, i) => {
         const y = c.y + c.h - (i + 1) * U
         return (

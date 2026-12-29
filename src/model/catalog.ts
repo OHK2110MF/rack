@@ -23,6 +23,9 @@ export const PORT_TYPES: PortType[] = [
   p('dp', 'DisplayPort', 16, 6, 'dp', 'DisplayPort', '#d6469a'),
   p('vga', 'VGA', 22, 10, 'vga', 'VGA', '#d6469a'),
   p('serial', 'Serial (DB9)', 22, 10, 'serial', 'Serial', '#9aa3ad'),
+  p('csi', 'CSI camera', 17, 5, 'csi', 'Ribbon', '#d9d6cc'),
+  p('dsi', 'DSI display', 17, 5, 'dsi', 'Ribbon', '#d9d6cc'),
+  p('mipi', 'CSI / DSI (either)', 14, 5, 'mipi', 'Ribbon', '#d9d6cc'),
   p('sata', 'SATA', 13, 4, 'sata', 'SATA', '#d93a3a'),
   p('sasint', 'Mini-SAS internal', 17, 7, 'sas', 'SAS', '#e07b1f'),
   p('sasext', 'Mini-SAS external', 22, 9, 'sas', 'SAS', '#e07b1f'),
@@ -59,7 +62,7 @@ export const USB_GENS = [
 ] as const
 /** A sensible speed to start from when a connector is chosen. */
 export const startSpeed = (key: string) => ({ usb: 'USB 3.0 (5 Gb)', rj45: '1 Gb', sfp: '10 Gb', qsfp: '40 Gb', sas: '12 Gb SAS' })[portType(key).family] ?? ''
-export const CABLE_TYPES = ['Cat 5e', 'Cat 6', 'Cat 6a', 'Cat 7', 'Cat 8', 'DAC', 'AOC', 'Fiber OM3', 'Fiber OM4', 'Fiber OS2', 'USB', 'Thunderbolt', 'SATA', 'SAS', 'HDMI', 'DisplayPort', 'VGA', 'KVM', 'Serial', 'Coax', 'Power', 'DC power', 'Custom']
+export const CABLE_TYPES = ['Cat 5e', 'Cat 6', 'Cat 6a', 'Cat 7', 'Cat 8', 'DAC', 'AOC', 'Fiber OM3', 'Fiber OM4', 'Fiber OS2', 'USB', 'Thunderbolt', 'SATA', 'SAS', 'Ribbon', 'HDMI', 'DisplayPort', 'VGA', 'KVM', 'Serial', 'Coax', 'Power', 'DC power', 'Custom']
 export const SWATCHES = ['#2f7de1', '#19b5b0', '#2e9e4f', '#f2b705', '#e07b1f', '#d93a3a', '#d6469a', '#8b5cf6', '#22262b', '#9aa3ad', '#f4f5f3']
 
 export interface SpecDef { key: string; label: string; options?: string[] }
@@ -68,22 +71,22 @@ const net = [s('hostname', 'Hostname'), s('ip', 'IP address')]
 const cooling = s('cooling', 'Cooling', ['Fanless', 'Fanned'])
 const computer = [s('cpu', 'CPU'), s('ram', 'RAM'), s('storage', 'Storage'), s('gpu', 'GPU'), s('board', 'Motherboard'), s('nic', 'Network card'), s('psu', 'Power supply'), s('os', 'Operating system'), ...net]
 
-export interface Kind { key: string; name: string; hint: string; specs: SpecDef[]; supply?: boolean }
+export interface Kind { key: string; /** Usual depth in mm, to start from. */ depth: number; name: string; hint: string; specs: SpecDef[]; supply?: boolean }
 export const KINDS: Kind[] = [
-  { key: 'computer', name: 'Computer', hint: 'Server, workstation, NAS', specs: computer },
-  { key: 'sbc', name: 'Small computer', hint: 'Pi, mini PC, thin client', specs: computer },
-  { key: 'switch', name: 'Switch', hint: 'Managed or not, any port count', specs: [s('managed', 'Management', ['Unmanaged', 'Smart managed', 'Managed']), cooling, s('poe', 'PoE budget'), s('capacity', 'Switching capacity'), s('vlans', 'VLANs'), ...net] },
-  { key: 'router', name: 'Router / firewall', hint: 'Including wireless', specs: [s('cpu', 'CPU'), s('ram', 'RAM'), s('storage', 'Storage'), cooling, s('os', 'Firmware / OS'), s('wan', 'WAN'), ...net] },
-  { key: 'patch', name: 'Patch panel', hint: 'Front and rear jacks', specs: [s('category', 'Category', ['Cat 5e', 'Cat 6', 'Cat 6a', 'Fiber', 'Keystone', 'Mixed'])] },
-  { key: 'drives', name: 'HDD bay', hint: 'Disk shelf, JBOD, hot-swap cage', specs: [s('controller', 'Controller / HBA'), s('backplane', 'Backplane'), s('raid', 'RAID / pool layout'), cooling] },
-  { key: 'mount', name: 'Mount', hint: '3D printed holders, Pi racks', specs: [s('material', 'Material'), s('source', 'Model file / link')] },
-  { key: 'shelf', name: 'Shelf', hint: 'Small gear side by side', specs: [s('maxload', 'Max load')] },
-  { key: 'psu', name: 'Power supply', hint: 'ATX, DC or bench supply', supply: true, specs: [s('efficiency', 'Efficiency'), s('rails', 'Rails / voltage'), cooling] },
-  { key: 'ups', name: 'UPS', hint: 'Battery backup', supply: true, specs: [s('va', 'VA rating'), s('battery', 'Battery'), s('runtime', 'Runtime')] },
-  { key: 'pdu', name: 'PDU', hint: 'Outlet strip, switched or metered', supply: true, specs: [s('type', 'Type', ['Basic', 'Metered', 'Switched']), s('input', 'Input')] },
-  { key: 'outlet', name: 'Wall outlet', hint: 'Power or network, off the rack', supply: true, specs: [s('circuit', 'Circuit / breaker')] },
-  { key: 'blank', name: 'Blank panel', hint: 'Filler or cable manager', specs: [] },
-  { key: 'custom', name: 'Custom', hint: 'Start empty, build anything', specs: [] },
+  { key: 'computer', depth: 600, name: 'Computer', hint: 'Server, workstation, NAS', specs: computer },
+  { key: 'sbc', depth: 95, name: 'Small computer', hint: 'Pi, mini PC, thin client', specs: computer },
+  { key: 'switch', depth: 250, name: 'Switch', hint: 'Managed or not, any port count', specs: [s('managed', 'Management', ['Unmanaged', 'Smart managed', 'Managed']), cooling, s('poe', 'PoE budget'), s('capacity', 'Switching capacity'), s('vlans', 'VLANs'), ...net] },
+  { key: 'router', depth: 200, name: 'Router / firewall', hint: 'Including wireless', specs: [s('cpu', 'CPU'), s('ram', 'RAM'), s('storage', 'Storage'), cooling, s('os', 'Firmware / OS'), s('wan', 'WAN'), ...net] },
+  { key: 'patch', depth: 60, name: 'Patch panel', hint: 'Front and rear jacks', specs: [s('category', 'Category', ['Cat 5e', 'Cat 6', 'Cat 6a', 'Fiber', 'Keystone', 'Mixed'])] },
+  { key: 'drives', depth: 600, name: 'HDD bay', hint: 'Disk shelf, JBOD, hot-swap cage', specs: [s('controller', 'Controller / HBA'), s('backplane', 'Backplane'), s('raid', 'RAID / pool layout'), cooling] },
+  { key: 'mount', depth: 130, name: 'Mount', hint: '3D printed holders, Pi racks', specs: [s('material', 'Material'), s('source', 'Model file / link')] },
+  { key: 'shelf', depth: 400, name: 'Shelf', hint: 'Small gear side by side', specs: [s('maxload', 'Max load')] },
+  { key: 'psu', depth: 150, name: 'Power supply', hint: 'ATX, DC or bench supply', supply: true, specs: [s('efficiency', 'Efficiency'), s('rails', 'Rails / voltage'), cooling] },
+  { key: 'ups', depth: 450, name: 'UPS', hint: 'Battery backup', supply: true, specs: [s('va', 'VA rating'), s('battery', 'Battery'), s('runtime', 'Runtime')] },
+  { key: 'pdu', depth: 60, name: 'PDU', hint: 'Outlet strip, switched or metered', supply: true, specs: [s('type', 'Type', ['Basic', 'Metered', 'Switched']), s('input', 'Input')] },
+  { key: 'outlet', depth: 40, name: 'Wall outlet', hint: 'Power or network, off the rack', supply: true, specs: [s('circuit', 'Circuit / breaker')] },
+  { key: 'blank', depth: 20, name: 'Blank panel', hint: 'Filler or cable manager', specs: [] },
+  { key: 'custom', depth: 300, name: 'Custom', hint: 'Start empty, build anything', specs: [] },
 ]
 const kinds = new Map(KINDS.map((k) => [k.key, k]))
 export const kindOf = (key: string): Kind => kinds.get(key) ?? kinds.get('custom')!
@@ -91,3 +94,4 @@ export const kindOf = (key: string): Kind => kinds.get(key) ?? kinds.get('custom
 export const U = 44.45
 export const RACK_19 = 482.6
 export const RACK_10 = 254
+export const RACK_DEPTH = 700

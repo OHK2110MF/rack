@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
 import { KINDS, kindOf, PORT_TYPES, portType, SPEEDS, startSpeed, USB_GENS } from '../model/catalog'
-import { faceSize } from '../model/layout'
+import { faceSize, tidyAll } from '../model/layout'
 import { copyBundle, makeDecor, makeDevice, makeDrive, makePorts, tidyPorts, uid } from '../model/make'
 import { bundleOf, childrenOf, firstFree, ownPower, placeProblem, pruneCables, rawTb, removeDevice, resizeHolder, slotCount, supplyLoads, typeName, watts } from '../model/rules'
-import type { DecorType, Device, Place, Port, PowerRole, Project, Side } from '../model/types'
+import type { DecorType, Device, End, Place, Port, PowerRole, Project, Side } from '../model/types'
 import { store } from '../store'
 import { Check, Color, Num, Pick, Seg, Text } from './fields'
 import { Preview } from './Preview'
 
 type Tab = 'details' | 'ports' | 'drives' | 'slots' | 'power' | 'look'
-const SIDES = [['front', 'Front'], ['rear', 'Rear']] as const
+const ENDS = [['front', 'Front'], ['rear', 'Rear']] as const
+const SIDES = [...ENDS, ['left', 'Left'], ['right', 'Right']] as const
 const TYPE_OPTIONS = PORT_TYPES.map((t) => [t.key, t.name] as const)
 const DECOR: [DecorType, string][] = [['led', 'LED'], ['button', 'Button'], ['screen', 'Screen'], ['vent', 'Vent'], ['fan', 'Fan'], ['handle', 'Handle'], ['text', 'Text'], ['block', 'Block']]
 
@@ -65,6 +66,7 @@ export function DeviceEditor({ project: p, device: d, onClose, onSelect }: { pro
         <Preview project={p} device={d} side={side} picked={picked} onPick={setPicked} wholeGroup={group} />
         <div className="row">
           <Seg label="Side to edit" value={side} onChange={lookAt} options={SIDES} />
+          {side === 'left' || side === 'right' ? <span className="muted">As seen from the {side}, {side === 'left' ? 'front is at the right' : 'front is at the left'}</span> : null}
           <Check label="Move port groups together" value={group} onChange={setGroup} />
         </div>
       </div>
@@ -130,7 +132,8 @@ function Details({ p, d, edit }: { p: Project; d: Device; edit: Edit }) {
         <Pick label="Where" value={where} onChange={goTo} options={[['off', 'Off the rack'], ...p.racks.map((r) => ['rack:' + r.id, r.name] as const), ...holders.map((h) => ['slot:' + h.id, `In ${h.name}`] as const)]} />
         {pl.at === 'rack' && rack && <Num label="Lowest unit" min={1} max={rack.units} value={fromTop ? rack.units - pl.u + 1 : pl.u} onChange={(v) => tryFit({ place: { ...pl, u: fromTop ? rack.units - v + 1 : v } })} />}
         {pl.at === 'slot' && <Num label="Slot" min={1} max={slotCount(p.devices[pl.parentId])} value={pl.slot + 1} onChange={(v) => tryFit({ place: { ...pl, slot: v - 1 } })} />}
-        <Pick label="Its front faces" value={pl.face} options={SIDES} onChange={(face) => tryFit({ place: { ...pl, face } })} />
+        <Pick label="Its front faces" value={pl.face} options={ENDS} onChange={(face) => tryFit({ place: { ...pl, face } })} />
+        <Num label="Depth" unit="mm" min={5} max={1500} value={Math.round(d.depth)} onChange={(v) => edit((t) => { t.depth = v }, 'depth')} />
         {pl.at === 'off' && <Num label="Width" unit="mm" min={30} max={1200} value={Math.round(d.offWidth)} onChange={(v) => edit((t) => { t.offWidth = v }, 'offw')} />}
       </div>
       {pl.at !== 'slot' && <Check label="Full depth (nothing else fits behind it)" value={d.fullDepth} onChange={(v) => tryFit({ fullDepth: v })} />}
@@ -158,8 +161,7 @@ function Ports({ p, d, edit, side, setSide }: { p: Project; d: Device; edit: Edi
   const [type, setType] = useState('rj45')
   const [speed, setSpeed] = useState('1 Gb')
   const [name, setName] = useState('')
-  const size = faceSize(p, d)
-  const tidy = (t: Device, s: Side) => tidyPorts(t, s, size.w, size.h)
+  const tidy = (t: Device, s: Side) => { const { w, h } = faceSize(p, d, s); tidyPorts(t, s, w, h) }
   const groups = [...new Set(d.ports.map((q) => q.group))].map((g) => d.ports.filter((q) => q.group === g))
   /** Change ports, then drop cables that lost an end and say so. */
   const cut = (fn: (t: Device) => void) => {
@@ -180,7 +182,7 @@ function Ports({ p, d, edit, side, setSide }: { p: Project; d: Device; edit: Edi
         </div>
         <button type="submit" className="primary">Add {n === 1 ? 'port' : `${n} ports`}</button>
       </form>
-      <div className="row"><h3>Ports on this gear</h3><button type="button" onClick={() => edit((t) => { tidy(t, 'front'); tidy(t, 'rear') })}>Tidy up positions</button></div>
+      <div className="row"><h3>Ports on this gear</h3><button type="button" onClick={() => edit((t) => { for (const [s] of SIDES) tidy(t, s) })}>Tidy up positions</button></div>
       {!groups.length && <p className="muted">No ports yet. Add some above, then drag them into place on the drawing.</p>}
       {groups.map((g) => <Group key={g[0].group} g={g} edit={edit} cut={cut} tidy={tidy} />)}
     </>
@@ -239,7 +241,7 @@ function Group({ g, edit, cut, tidy }: { g: Port[]; edit: Edit; cut: (fn: (t: De
   )
 }
 
-function DrivesTab({ d, edit, setSide }: { d: Device; edit: Edit; setSide: (s: Side) => void }) {
+function DrivesTab({ d, edit, setSide }: { d: Device; edit: Edit; setSide: (s: End) => void }) {
   const [at, setAt] = useState(0)
   const v = d.drives
   if (!v) return (
@@ -262,7 +264,7 @@ function DrivesTab({ d, edit, setSide }: { d: Device; edit: Edit; setSide: (s: S
       <div className="grid">
         <Num label="Rows" min={1} max={24} value={v.rows} onChange={(n) => resize(n, v.cols)} />
         <Num label="Columns" min={1} max={24} value={v.cols} onChange={(n) => resize(v.rows, n)} />
-        <Pick label="Side" value={v.face} options={SIDES} onChange={(f) => { edit((t) => { t.drives!.face = f }); setSide(f) }} />
+        <Pick label="Side" value={v.face} options={ENDS} onChange={(f) => { edit((t) => { t.drives!.face = f }); setSide(f) }} />
         <Pick label="Drives sit" value={v.upright ? 'up' : 'flat'} options={[['flat', 'Flat'], ['up', 'Upright']]} onChange={(x) => edit((t) => { t.drives!.upright = x === 'up' })} />
       </div>
       <p className="muted">{filled} of {v.bays.length} bays filled, {rawTb([d]).toLocaleString()} TB raw. Drag or resize the bays on the drawing.</p>
@@ -309,8 +311,7 @@ function Slots({ p, d, edit, onSelect }: { p: Project; d: Device; edit: Edit; on
   }
   const addHere = (slot: number) => {
     const c = makeDevice('sbc', { place: { at: 'slot', parentId: d.id, slot, face: 'front' } })
-    const s = faceSize({ ...p, devices: { ...p.devices, [c.id]: c } }, c)
-    tidyPorts(c, 'front', s.w, s.h); tidyPorts(c, 'rear', s.w, s.h)
+    tidyAll(p, c)
     store.update((q) => { q.devices[c.id] = c })
     onSelect(c.id)
   }
@@ -366,7 +367,7 @@ function Look({ d, edit, side, picked, setPicked }: { d: Device; edit: Edit; sid
       </div>
       <Check label="Show the name" value={d.label.show} onChange={(v) => edit((t) => { t.label.show = v })} />
       <Check label="Show the model under it" value={d.label.model} onChange={(v) => edit((t) => { t.label.model = v })} />
-      <h3>Add to the {side}</h3>
+      <h3>Add to the {side}{side === 'left' || side === 'right' ? ' side' : ''}</h3>
       <div className="chips">{DECOR.map(([k, n]) => <button key={k} type="button" onClick={() => { const x = makeDecor(k, side); edit((t) => { t.decor.push(x) }); setPicked('decor:' + x.id) }}>{n}</button>)}</div>
       <p className="muted">Drag parts on the drawing to place them. Pull the corner to resize.</p>
       {d.decor.filter((x) => x.face === side).map((x) => {

@@ -1,10 +1,10 @@
-import { kindOf, portType, RACK_19, U } from './catalog'
+import { kindOf, portType, RACK_19, RACK_DEPTH, U } from './catalog'
 import type { Bundle, Decor, DecorType, Device, Drive, Port, PowerRole, Project, Rack, Side } from './types'
 
 export const uid = () => crypto.randomUUID().slice(0, 13).replace('-', '')
 
 export const makeRack = (over: Partial<Rack> = {}): Rack =>
-  ({ id: uid(), name: 'New rack', units: 12, width: RACK_19, color: '#23282c', numberFrom: 'bottom', location: '', notes: '', ...over })
+  ({ id: uid(), name: 'New rack', units: 12, width: RACK_19, depth: RACK_DEPTH, color: '#23282c', numberFrom: 'bottom', location: '', notes: '', ...over })
 
 export const makeProject = (name = 'My homelab'): Project => ({
   version: 1, id: uid(), name, racks: [makeRack({ name: 'Rack 1' })], devices: {}, cables: [],
@@ -70,7 +70,7 @@ export function tidyPorts(d: Device, face: Side, w: number, h: number) {
 export function makeDevice(kind: string, over: Partial<Device> = {}): Device {
   const k = kindOf(kind)
   const d: Device = {
-    id: uid(), kind: k.key, name: k.name, model: '', u: 1, fullDepth: true, offWidth: 220,
+    id: uid(), kind: k.key, name: k.name, model: '', u: 1, fullDepth: true, depth: k.depth, offWidth: 220,
     color: '#2b3136', textColor: '#f4f5f3', finish: 'plain',
     label: { show: true, model: true, x: 0.045, y: 0.5, size: 12 },
     place: { at: 'off', face: 'front' }, specs: {}, fields: [], power: { idle: 0, max: 0, capacity: 0 },

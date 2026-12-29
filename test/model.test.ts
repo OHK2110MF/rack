@@ -93,6 +93,14 @@ describe('reading files', () => {
     const p = exampleProject()
     expect(readProject(JSON.parse(JSON.stringify(p)))).toEqual(p)
   })
+  it('opens projects saved before gear had sides and depth', () => {
+    const p = exampleProject()
+    const old = JSON.parse(JSON.stringify(p, (k, v) => (k === 'depth' ? undefined : v)))
+    const out = readProject(old)
+    expect(out.racks[0].depth).toBe(700)
+    expect(Object.values(out.devices).find((d) => d.kind === 'sbc')!.depth).toBe(95)
+    expect(out.cables).toHaveLength(p.cables.length)
+  })
   it('updates the older USB speed names', () => {
     const p = makeProject(), d = makeDevice('sbc')
     d.ports[1].speed = '5 Gb USB'; p.devices[d.id] = d

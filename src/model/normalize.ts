@@ -1,7 +1,7 @@
-import { kindOf, PORT_TYPES, RACK_19 } from './catalog'
+import { kindOf, PORT_TYPES, RACK_19, RACK_DEPTH } from './catalog'
 import { makeDrive, uid } from './make'
 import { fits, list, pruneCables } from './rules'
-import type { Bundle, Decor, DecorType, Device, Place, Port, PowerRole, Project, Rack, Region, Side, Template } from './types'
+import type { Bundle, Decor, DecorType, Device, Place, Port, PowerRole, Project, Rack, Region, End, Side, Template } from './types'
 
 /** Turns anything read from a file or storage into a safe, complete project. Repairs what it can. */
 type Raw = Record<string, unknown>
@@ -15,7 +15,8 @@ const num = (v: unknown, d: number, lo: number, hi: number) => {
 const int = (v: unknown, d: number, lo: number, hi: number) => Math.round(num(v, d, lo, hi))
 const bool = (v: unknown, d = false) => (typeof v === 'boolean' ? v : d)
 const color = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d)
-const side = (v: unknown): Side => (v === 'rear' ? 'rear' : 'front')
+const end = (v: unknown): End => (v === 'rear' ? 'rear' : 'front')
+const side = (v: unknown): Side => (v === 'left' || v === 'right' ? v : end(v))
 const okId = (v: unknown): v is string => typeof v === 'string' && /^[\w-]{1,64}$/.test(v) && !(v in {})
 const id = (v: unknown) => (okId(v) ? v : uid())
 const region = (v: unknown): Region => {
@@ -28,9 +29,9 @@ const DECOR: DecorType[] = ['led', 'button', 'screen', 'vent', 'fan', 'text', 'h
 
 function place(v: unknown): Place {
   const o = obj(v)
-  if (o.at === 'rack') return { at: 'rack', rackId: str(o.rackId), u: int(o.u, 1, 1, 100), face: side(o.face) }
-  if (o.at === 'slot') return { at: 'slot', parentId: str(o.parentId), slot: int(o.slot, 0, 0, 999), face: side(o.face) }
-  return { at: 'off', face: side(o.face) }
+  if (o.at === 'rack') return { at: 'rack', rackId: str(o.rackId), u: int(o.u, 1, 1, 100), face: end(o.face) }
+  if (o.at === 'slot') return { at: 'slot', parentId: str(o.parentId), slot: int(o.slot, 0, 0, 999), face: end(o.face) }
+  return { at: 'off', face: end(o.face) }
 }
 
 function port(v: unknown): Port {
@@ -51,7 +52,7 @@ export function readDevice(v: unknown): Device {
   const kind = kindOf(str(o.kind))
   return {
     id: id(o.id), kind: kind.key, name: str(o.name, kind.name), model: str(o.model), u: int(o.u, 1, 1, 60),
-    fullDepth: bool(o.fullDepth, true), offWidth: num(o.offWidth, 220, 30, 1200),
+    fullDepth: bool(o.fullDepth, true), depth: num(o.depth, kind.depth, 5, 1500), offWidth: num(o.offWidth, 220, 30, 1200),
     color: color(o.color, '#2b3136'), textColor: color(o.textColor, '#f4f5f3'),
     finish: o.finish === 'brushed' || o.finish === 'mesh' ? o.finish : 'plain',
     label: { show: bool(l.show, true), model: bool(l.model, true), x: num(l.x, 0.045, 0, 1), y: num(l.y, 0.5, 0, 1), size: num(l.size, 9, 3, 60) },
@@ -60,7 +61,7 @@ export function readDevice(v: unknown): Device {
     power: { idle: num(pw.idle, 0, 0, 1e6), max: num(pw.max, 0, 0, 1e6), capacity: num(pw.capacity, 0, 0, 1e6) },
     ports: arr(o.ports, 1000).map(port),
     drives: dr && {
-      region: region(dr.region), face: side(dr.face), rows, cols, upright: bool(dr.upright),
+      region: region(dr.region), face: end(dr.face), rows, cols, upright: bool(dr.upright),
       bays: Array.from({ length: rows * cols }, (_, i) => {
         const b = obj(bays[i])
         return makeDrive({ filled: bool(b.filled), label: str(b.label), model: str(b.model), tb: num(b.tb, 0, 0, 1e5), media: str(b.media, 'HDD'), iface: str(b.iface, 'SATA'), serial: str(b.serial), pool: str(b.pool), color: color(b.color, ''), watts: num(b.watts, 0, 0, 1000) })
@@ -80,7 +81,7 @@ export function readProject(v: unknown): Project {
   if (!Array.isArray(o.racks) || !o.devices || typeof o.devices !== 'object') throw new Error('This file is not a rack project.')
   const racks = arr(o.racks, 50).map((x): Rack => {
     const k = obj(x)
-    return { id: id(k.id), name: str(k.name, 'Rack'), units: int(k.units, 12, 1, 60), width: num(k.width, RACK_19, 80, 1200), color: color(k.color, '#23282c'), numberFrom: k.numberFrom === 'top' ? 'top' : 'bottom', location: str(k.location), notes: str(k.notes) }
+    return { id: id(k.id), name: str(k.name, 'Rack'), units: int(k.units, 12, 1, 60), width: num(k.width, RACK_19, 80, 1200), depth: num(k.depth, RACK_DEPTH, 80, 1500), color: color(k.color, '#23282c'), numberFrom: k.numberFrom === 'top' ? 'top' : 'bottom', location: str(k.location), notes: str(k.notes) }
   })
   const st = obj(o.settings)
   const p: Project = {

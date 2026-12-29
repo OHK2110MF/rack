@@ -49,6 +49,8 @@ export function Check({ label, value, onChange }: { label: string; value: boolea
   return <label className="check"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /><span>{label}</span></label>
 }
 
+export const VIEWS = [['front', 'Front'], ['rear', 'Rear'], ['left', 'Left'], ['right', 'Right'], ['both', 'Front + rear'], ['all', 'All sides']] as const
+
 export function Color({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
     <div className="field wide color" role="group" aria-label={label}>

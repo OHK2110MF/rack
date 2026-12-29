@@ -31,6 +31,7 @@ export function RackEditor({ project: p, rack: r, onClose }: { project: Project;
           <Num label="Height" unit="U" min={1} max={60} value={r.units} onChange={(v) => { const low = tallest(p, r.id); if (mounted.length && v < low) setProblem(`Gear reaches unit ${low}. Move it down first.`); else { setProblem(''); edit((t) => { t.units = v }) } }} />
           <Pick label="Width" value={preset} options={[['19', '19 inch'], ['10', '10 inch'], ['own', 'Custom']]} onChange={(v) => edit((t) => { t.width = v === '19' ? RACK_19 : v === '10' ? RACK_10 : 400 })} />
           {preset === 'own' && <Num label="Width" unit="mm" min={80} max={1200} step={0.1} value={r.width} onChange={(v) => edit((t) => { t.width = v }, 'w')} />}
+          <Num label="Depth" unit="mm" min={80} max={1500} value={Math.round(r.depth)} onChange={(v) => edit((t) => { t.depth = v }, 'd')} />
           <Pick label="Unit 1 is at the" value={r.numberFrom} options={[['bottom', 'Bottom'], ['top', 'Top']]} onChange={(v) => edit((t) => { t.numberFrom = v })} />
           <Text label="Location" value={r.location} onChange={(v) => edit((t) => { t.location = v }, 'l')} />
         </div>

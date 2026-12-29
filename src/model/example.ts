@@ -2,7 +2,7 @@ import { cableDefaults, portIndex } from './rules'
 import { makeDevice, makeDrive, makePorts, makeProject, makeRack, tidyPorts, uid } from './make'
 import { RACK_19, U } from './catalog'
 import type { Device, Project } from './types'
-import { faceSize } from './layout'
+import { tidyAll } from './layout'
 
 /** A compute rack next to a drive rack, to show what the planner can do. */
 export function exampleProject(): Project {
@@ -27,8 +27,9 @@ export function exampleProject(): Project {
   const pis = [0, 1, 2].map((slot) => {
     const d = makeDevice('sbc', { name: `pi-${slot + 1}`, model: 'Raspberry Pi 5', specs: { cpu: 'BCM2712', ram: '8 GB', storage: '256 GB NVMe' }, power: { idle: 3, max: 12, capacity: 0 }, place: { at: 'slot', parentId: mount.id, slot, face: 'front' } })
     p.devices[d.id] = d
-    const s = faceSize(p, d)
-    tidyPorts(d, 'front', s.w, s.h); tidyPorts(d, 'rear', s.w, s.h)
+    // As on a real board: power, video and camera connectors run along one long edge.
+    d.ports = [...d.ports.filter((q) => q.face === 'front'), ...makePorts({ n: 1, type: 'usbc', name: 'Power in', power: 'in', face: 'left' }), ...makePorts({ n: 2, type: 'minihdmi', name: 'HDMI', face: 'left' }), ...makePorts({ n: 2, type: 'mipi', name: 'CSI/DSI', face: 'left' })]
+    tidyAll(p, d)
     return d
   })
   const node = (n: number, u: number) => put(compute.id, u, 'computer', { name: `node-${n}`, model: 'Ryzen 9 build', finish: 'mesh', specs: { cpu: 'Ryzen 9 5950X', ram: '128 GB ECC', storage: '2 x 2 TB NVMe', os: 'Proxmox VE', psu: '650 W Gold' }, power: { idle: 65, max: 290, capacity: 0 } }, (d) => {

@@ -1,6 +1,7 @@
 import { RACK_19, U } from './catalog'
-import { childrenOf, list } from './rules'
-import type { Device, Holder, Project, Rack, Side, View } from './types'
+import { childrenOf, list, rackOf } from './rules'
+import { tidyPorts } from './make'
+import type { Device, End, Holder, Project, Rack, Side, View } from './types'
 
 /** All stage geometry, in millimetres. Racks stand on a shared floor. */
 export const FRAME = 18
@@ -11,18 +12,26 @@ const MARGIN = 62
 const OFF_W = 330
 
 export interface Box { x: number; y: number; w: number; h: number }
-export interface Column extends Box { key: string; rack: Rack | null; side: Side }
-export interface FaceBox extends Box { key: string; device: Device; side: Side; column: number; parentId?: string }
-export interface SlotBox extends Box { parentId: string; slot: number; side: Side }
+/** `right` is where the drawing for this column ends, pulled-out gear included. */
+export interface Column extends Box { key: string; rack: Rack | null; side: Side; right: number }
+/** Gear in slots, drawn beside its mount in side views because it would hide behind its neighbours. */
+export interface Pullout extends Box { key: string; from: number; count: number; label: { x: number; y: number; w: number } }
+export interface FaceBox extends Box { key: string; device: Device; side: Side; column: number; parentId?: string; /** Drawn this many times life size. */ scale: number }
+export interface SlotBox extends Box { parentId: string; slot: number; side: End }
 export interface Spot { x: number; y: number; column: number; top: number; bottom: number; hidden: boolean }
-export interface Layout { w: number; h: number; floor: number; columns: Column[]; faces: FaceBox[]; slots: SlotBox[]; spots: Map<string, Spot> }
+export interface Layout { w: number; h: number; floor: number; columns: Column[]; faces: FaceBox[]; slots: SlotBox[]; pullouts: Pullout[]; spots: Map<string, Spot> }
 
-const flip = (s: Side): Side => (s === 'front' ? 'rear' : 'front')
+const OPPOSITE: Record<Side, Side> = { front: 'rear', rear: 'front', left: 'right', right: 'left' }
+const isEnd = (s: Side): s is End => s === 'front' || s === 'rear'
+const PULL_GAP = 40
+const PULL_BETWEEN = 12
+/** Pulled-out gear is small, so it is enlarged where there is room. */
+const PULL_SCALE = 2
 /** The face of a device you see from one side of the rack. */
-export const seen = (device: Device, from: Side): Side => (device.place.face === 'front' ? from : flip(from))
+export const seen = (device: Device, from: Side): Side => (device.place.face === 'front' ? from : OPPOSITE[from])
 
 /** Slot rectangles inside a w by h face. From behind, left and right swap. */
-export function slotRects(holder: Holder, w: number, h: number, side: Side): Box[] {
+export function slotRects(holder: Holder, w: number, h: number, side: End): Box[] {
   const r = holder.region
   const total = holder.cols.reduce((s, c) => s + c, 0) || 1
   const gap = 3
@@ -42,8 +51,9 @@ export function slotRects(holder: Holder, w: number, h: number, side: Side): Box
 
 export function unitLabel(rack: Rack, u: number) { return rack.numberFrom === 'bottom' ? u : rack.units - u + 1 }
 
-/** Size in mm of a device's face where it currently sits. */
-export function faceSize(p: Project, d: Device): { w: number; h: number } {
+/** Size in mm of one face of a device where it currently sits. */
+export function faceSize(p: Project, d: Device, side: Side = 'front'): { w: number; h: number } {
+  if (!isEnd(side)) return { w: d.depth, h: faceSize(p, d).h }
   const pl = d.place
   if (pl.at === 'rack') return { w: p.racks.find((r) => r.id === pl.rackId)?.width ?? RACK_19, h: d.u * U }
   if (pl.at === 'slot') {
@@ -57,49 +67,95 @@ export function faceSize(p: Project, d: Device): { w: number; h: number } {
   return { w: d.offWidth, h: d.u * U }
 }
 
-export function layout(p: Project, view: View, hideEmptyOff = false): Layout {
-  const sides: Side[] = view === 'both' ? ['front', 'rear'] : [view]
+/** Tidy the ports on every face, at the size each face has right now. */
+export function tidyAll(p: Project, d: Device) {
+  const here = p.devices[d.id] === d ? p : { ...p, devices: { ...p.devices, [d.id]: d } }
+  for (const s of ['front', 'rear', 'left', 'right'] as const) { const { w, h } = faceSize(here, d, s); tidyPorts(d, s, w, h) }
+}
+
+/** Slotted gear grouped by row, nearest first as seen from that side of the mount. */
+function pullRows(p: Project, d: Device, side: Side): Device[][] {
+  if (!d.holder) return []
+  const n = d.holder.cols.length
+  const rows: Device[][] = Array.from({ length: d.holder.rows }, () => [])
+  const kids = childrenOf(p, d.id).flatMap((k) => (k.place.at === 'slot' ? [{ k, slot: k.place.slot }] : [])).sort((a, b) => a.slot - b.slot)
+  for (const { k, slot } of kids) rows[Math.floor(slot / n)]?.push(k)
+  if (side === 'right') rows.forEach((r) => r.reverse())
+  return rows
+}
+const pullWidth = (p: Project, d: Device, scale = 1) =>
+  Math.max(0, ...pullRows(p, d, 'left').map((r) => (r.length ? PULL_GAP + r.reduce((s, k) => s + k.depth * scale + PULL_BETWEEN, 0) : 0)))
+
+export function layout(p: Project, view: View, compact = false): Layout {
+  const sides: Side[] = view === 'all' ? ['front', 'rear', 'left', 'right'] : view === 'both' ? ['front', 'rear'] : [view]
   const devices = list(p)
   const off = devices.filter((d) => d.place.at === 'off')
 
-  // Gear off the rack stands on the floor in rows.
-  const rows: { items: { d: Device; x: number; w: number; h: number }[]; h: number }[] = []
-  let x = 0
-  for (const d of off) {
-    const { w, h } = faceSize(p, d)
-    if (!rows.length || (x > 0 && x + w > OFF_W)) { rows.push({ items: [], h: 0 }); x = 0 }
-    const row = rows[rows.length - 1]
-    row.items.push({ d, x, w, h })
-    row.h = Math.max(row.h, h)
-    x += w + 14
+  // Gear off the rack stands on the floor in rows. From the side each piece is as wide as it is deep.
+  const arrange = (ends: boolean) => {
+    const rows: { items: { d: Device; x: number; w: number; h: number }[]; h: number }[] = []
+    let x = 0
+    for (const d of off) {
+      const { w, h } = faceSize(p, d, ends ? 'front' : 'left')
+      const room = w + (ends ? 0 : pullWidth(p, d))
+      if (!rows.length || (x > 0 && x + room > OFF_W)) { rows.push({ items: [], h: 0 }); x = 0 }
+      const row = rows[rows.length - 1]
+      row.items.push({ d, x, w, h })
+      row.h = Math.max(row.h, h)
+      x += room + 14
+    }
+    const wide = Math.max(OFF_W, ...rows.flatMap((r) => r.items.map((it) => it.x + it.w + (ends ? 0 : pullWidth(p, it.d)))))
+    return { rows, wide, high: rows.reduce((t, r) => t + r.h + 14, 0) }
   }
-  const offH = Math.max(150, rows.reduce((s, r) => s + r.h + 14, 0))
+  const offEnds = arrange(true), offSides = arrange(false)
+  const offH = Math.max(150, offEnds.high, sides.every(isEnd) ? 0 : offSides.high)
   const tall = Math.max(offH, ...p.racks.map((r) => r.units * U))
   const floor = HEAD + CAP + tall
 
   const columns: Column[] = []
   let cx = MARGIN + FRAME
+  /** In the compact layout, a side is worth drawing only when something there has a port on it. */
+  const useful = (rackId: string | null, side: Side) => {
+    if (!compact || view !== 'all' || (rackId && isEnd(side))) return true
+    return devices.some((d) => {
+      const parent = d.place.at === 'slot' ? p.devices[d.place.parentId] : undefined
+      if (rackOf(p, d) !== rackId) return false
+      const facing = seen(d, parent ? seen(parent, side) : side)
+      return d.ports.some((q) => q.face === facing)
+    })
+  }
   for (const rack of p.racks)
     for (const side of sides) {
+      if (!useful(rack.id, side)) continue
       const h = rack.units * U
-      columns.push({ key: rack.id + side, rack, side, x: cx, y: floor - h, w: rack.width, h })
-      cx += rack.width + FRAME * 2 + GAP
+      const w = isEnd(side) ? rack.width : rack.depth
+      const pull = isEnd(side) ? 0 : Math.max(0, ...devices.map((d) => (d.place.at === 'rack' && d.place.rackId === rack.id ? pullWidth(p, d, PULL_SCALE) : 0)))
+      columns.push({ key: rack.id + side, rack, side, x: cx, y: floor - h, w, h, right: cx + w + pull })
+      cx += w + pull + FRAME * 2 + GAP
     }
-  if (off.length || !hideEmptyOff || !p.racks.length) for (const side of sides) {
-    const w = Math.max(OFF_W, ...off.map((d) => d.offWidth))
-    columns.push({ key: 'off' + side, rack: null, side, x: cx, y: floor - offH, w, h: offH })
+  if (off.length || !compact || !p.racks.length) for (const side of sides) {
+    if (off.length && !useful(null, side)) continue
+    const w = isEnd(side) ? offEnds.wide : offSides.wide
+    columns.push({ key: 'off' + side, rack: null, side, x: cx, y: floor - offH, w, h: offH, right: cx + w })
     cx += w + FRAME * 2 + GAP
   }
 
   const faces: FaceBox[] = []
   const slots: SlotBox[] = []
+  const pullouts: Pullout[] = []
   const spots = new Map<string, Spot>()
-  const put = (d: Device, side: Side, box: Box, column: number, parentId?: string) => {
-    faces.push({ ...box, key: d.id + column, device: d, side, column, parentId })
+  const pulled: { d: Device; row: Device[]; y: number; h: number; mount: Box }[][] = columns.map(() => [])
+  const put = (d: Device, side: Side, box: Box, column: number, parentId?: string, scale = 1) => {
+    faces.push({ ...box, scale, key: d.id + column, device: d, side, column, parentId })
     for (const port of d.ports)
       if (port.face === side)
         spots.set(port.id, { x: box.x + port.x * box.w, y: box.y + port.y * box.h, column, top: box.y, bottom: box.y + box.h, hidden: false })
     if (!d.holder) return
+    if (!isEnd(side)) {
+      const region = d.holder.region, rowH = (box.h * region.h) / d.holder.rows
+      pullRows(p, d, side).forEach((row, r) => { if (row.length) pulled[column].push({ d, row, y: box.y + box.h * region.y + r * rowH, h: rowH, mount: box }) })
+      return
+    }
     const kids = childrenOf(p, d.id)
     slotRects(d.holder, box.w, box.h, side).forEach((r, slot) => {
       const abs = { x: box.x + r.x, y: box.y + r.y, w: r.w, h: r.h }
@@ -116,20 +172,48 @@ export function layout(p: Project, view: View, hideEmptyOff = false): Layout {
       for (const d of here) {
         if (d.place.at !== 'rack') continue
         const u = d.place.u
+        if (!isEnd(c.side)) {
+          // Side on, gear reaches in from whichever end it is mounted at.
+          const atRight = (d.place.face === 'front') === (c.side === 'left')
+          put(d, seen(d, c.side), { x: atRight ? c.x + c.w - d.depth : c.x, y: floor - (u + d.u - 1) * U, w: d.depth, h: d.u * U }, i)
+          continue
+        }
         // The back of shallow gear shows through unless something is mounted there.
         const blocked = d.place.face !== c.side && here.some((o) => o !== d && o.place.at === 'rack' && o.place.face === c.side && u < o.place.u + o.u && o.place.u < u + d.u)
         if (!blocked) put(d, seen(d, c.side), { x: c.x, y: floor - (u + d.u - 1) * U, w: c.w, h: d.u * U }, i)
       }
     } else {
       let y = floor
-      for (const row of rows) {
+      const mirrored = c.side === 'rear'
+      for (const row of (isEnd(c.side) ? offEnds : offSides).rows) {
         for (const it of row.items) {
-          const px = c.side === 'front' ? it.x : c.w - it.x - it.w
+          const px = mirrored ? c.w - it.x - it.w : it.x
           put(it.d, seen(it.d, c.side), { x: c.x + px, y: y - it.h, w: it.w, h: it.h }, i)
         }
         y -= row.h + 14
       }
     }
+  })
+
+  // Lay pulled-out gear beside the rack, level with its mount, pushed apart where rows would touch.
+  pulled.forEach((rows, i) => {
+    const c = columns[i]
+    rows.sort((a, b) => a.y - b.y)
+    const room = c.h + FRAME
+    const need = rows.reduce((t, r) => t + r.h, 0), gaps = rows.length * PULL_BETWEEN
+    const scale = c.rack && need ? Math.max(0.5, Math.min(PULL_SCALE, (room - gaps) / need)) : 1
+    let top = c.rack ? c.y : -Infinity
+    const tops = rows.map((r) => { const y = c.rack ? Math.max(top, r.y + r.h / 2 - (r.h * scale) / 2) : r.y; top = y + r.h * scale + PULL_BETWEEN; return y })
+    // Rows that ran past the floor move back up.
+    let bottom = floor + FRAME
+    if (c.rack) for (let n = rows.length - 1; n >= 0; n--) { tops[n] = Math.min(tops[n], bottom - rows[n].h * scale); bottom = tops[n] - PULL_BETWEEN }
+    rows.forEach((r, n) => {
+      const start = (c.rack ? c.x + c.w + FRAME : r.mount.x + r.mount.w) + PULL_GAP - PULL_BETWEEN
+      const h = r.h * scale
+      let x = start
+      for (const kid of r.row) { put(kid, seen(kid, seen(r.d, c.side)), { x, y: tops[n], w: kid.depth * scale, h }, i, r.d.id, scale); x += kid.depth * scale + PULL_BETWEEN }
+      pullouts.push({ key: r.d.id + i + n, x: start, y: tops[n], w: x - PULL_BETWEEN - start, h, from: r.mount.x + r.mount.w, count: r.row.length, label: { x: r.mount.x + r.mount.w / 2, y: r.y + r.h / 2, w: r.mount.w } })
+    })
   })
 
   // Ports on a face you cannot see: anchor the cable at the edge of the gear.
@@ -139,7 +223,9 @@ export function layout(p: Project, view: View, hideEmptyOff = false): Layout {
     for (const port of d.ports) {
       if (spots.has(port.id)) continue
       const f = faceOf.get(d.id)
-      if (f) spots.set(port.id, { x: f.x + f.w - 3, y: f.y + f.h / 2, column: f.column, top: f.y, bottom: f.y + f.h, hidden: true })
+      // A port round the left side leaves from the edge it is nearest to.
+      const leftEdge = !!f && ((f.side === 'front' && port.face === 'left') || (f.side === 'rear' && port.face === 'right'))
+      if (f) spots.set(port.id, { x: leftEdge ? f.x + 3 : f.x + f.w - 3, y: f.y + f.h / 2, column: f.column, top: f.y, bottom: f.y + f.h, hidden: true })
       else {
         const pl = d.place
         const ci = pl.at === 'rack' ? columns.findIndex((c) => c.rack?.id === pl.rackId) : -1
@@ -148,7 +234,7 @@ export function layout(p: Project, view: View, hideEmptyOff = false): Layout {
         spots.set(port.id, { x: columns[ci].x + columns[ci].w, y: top + (d.u * U) / 2, column: ci, top, bottom: top + d.u * U, hidden: true })
       }
     }
-  return { w: cx - GAP + MARGIN - FRAME, h: floor + 90, floor, columns, faces, slots, spots }
+  return { w: cx - GAP + MARGIN - FRAME, h: floor + 90, floor, columns, faces, slots, pullouts, spots }
 }
 
 export type Routing = 'tidy' | 'loose'
@@ -167,13 +253,13 @@ export function cablePath(l: Layout, a: Spot, b: Spot, style: Routing, n: number
   const ay = a.bottom + nudge, by = b.bottom + nudge
   const pts: [number, number][] = [[a.x, a.y], [a.x, ay]]
   if (a.column === b.column) {
-    const left = a.x + b.x < 2 * ca.x + ca.w
-    const lx = left ? ca.x - Math.min(lane, 48 + FRAME) : ca.x + ca.w + Math.min(lane, 48 + FRAME)
+    const left = a.x + b.x < ca.x + ca.right
+    const lx = left ? ca.x - Math.min(lane, 48 + FRAME) : ca.right + Math.min(lane, 48 + FRAME)
     // Same piece of gear or neighbours: a short hop needs no trip to the side.
     if (Math.abs(ay - by) < 6) pts.push([b.x, ay])
     else pts.push([lx, ay], [lx, by], [b.x, by])
   } else {
-    const xa = ca.x + ca.w + lane
+    const xa = ca.right + lane
     if (b.column === a.column + 1) pts.push([xa, ay], [xa, by], [b.x, by])
     else {
       const under = l.floor + 22 + (n % 10) * 5

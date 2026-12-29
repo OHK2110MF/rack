@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent as RPointer } from 'react'
 import { KINDS, U } from '../model/catalog'
-import { faceSize, FRAME, layout, seen, type FaceBox, type Layout, type Routing } from '../model/layout'
-import { copyBundle, makeDevice, makeRack, tidyPorts } from '../model/make'
+import { faceSize, FRAME, layout, seen, tidyAll, type FaceBox, type Layout, type Routing } from '../model/layout'
+import { copyBundle, makeDevice, makeRack } from '../model/make'
 import { firstFree, list, placeProblem } from '../model/rules'
 import { exampleProject } from '../model/example'
-import type { Bundle, Place, Project, Side, View } from '../model/types'
+import type { Bundle, End, Place, Project, Side, View } from '../model/types'
 import { store, useStore } from '../store'
 import { deleteDevice, DeviceEditor, duplicateDevice, freeSlot } from './DeviceEditor'
-import { Check, Seg } from './fields'
+import { Check, Seg, VIEWS } from './fields'
 import { Face } from './Face'
 import { RackEditor } from './RackEditor'
 import { Stage, type Ghost } from './Stage'
@@ -16,7 +16,8 @@ import { useZoom } from './useZoom'
 type Sel = { type: 'device' | 'rack'; id: string } | null
 interface Drag { bundle: Bundle; fresh: boolean; side: Side; grabX: number; grabY: number; x0: number; y0: number; active: boolean; px: number; py: number; place: Place | null; ghost: Ghost | null }
 
-const other = (s: Side): Side => (s === 'front' ? 'rear' : 'front')
+const other = (s: End): End => (s === 'front' ? 'rear' : 'front')
+const isEnd = (s: Side): s is End => s === 'front' || s === 'rear'
 
 /** What would happen if the drag ended at stage point (x, y). */
 function aim(p: Project, l: Layout, g: Drag, x: number, y: number): { place: Place | null; ghost: Ghost | null } {
@@ -25,15 +26,21 @@ function aim(p: Project, l: Layout, g: Drag, x: number, y: number): { place: Pla
   if (!d.holder) {
     const s = l.slots.find((r) => x >= r.x && x <= r.x + r.w && y >= r.y && y <= r.y + r.h)
     if (s) {
-      const face: Side = s.side === g.side ? 'front' : 'rear'
+      const face: End = !isEnd(g.side) ? d.place.face : s.side === g.side ? 'front' : 'rear'
       const place: Place = { at: 'slot', parentId: s.parentId, slot: s.slot, face }
       const why = placeProblem(p, d, place)
       return { place: why ? null : place, ghost: { x: s.x, y: s.y, w: s.w, h: s.h, ok: !why, text: text(why) } }
     }
   }
-  const c = l.columns.find((k) => x >= k.x - FRAME - 45 && x <= k.x + k.w + FRAME + 45)
+  const c = l.columns.find((k) => x >= k.x - FRAME - 45 && x <= k.right + FRAME + 45)
   if (!c) return { place: null, ghost: null }
-  const face = g.side === 'front' ? c.side : other(c.side)
+  // From the side, gear keeps facing the way it did.
+  const face: End = !isEnd(c.side) || !isEnd(g.side) ? d.place.face : g.side === 'front' ? c.side : other(c.side)
+  if (!isEnd(c.side)) {
+    const mount = l.faces.find((f) => l.columns[f.column] === c && f.device.holder && f.device.id !== d.id && x >= f.x && x <= f.x + f.w && y >= f.y && y <= f.y + f.h)
+    const slot = mount && freeSlot(p, mount.device, d)
+    if (mount && slot) return { place: slot, ghost: { x: mount.x, y: mount.y, w: mount.w, h: mount.h, ok: true, text: `Slot ${slot.at === 'slot' ? slot.slot + 1 : ''}` } }
+  }
   if (!c.rack) return { place: { at: 'off', face }, ghost: { x: c.x - FRAME, y: c.y - 4, w: c.w + FRAME * 2, h: c.h + 4 + FRAME, ok: true, text: 'Keep off the rack' } }
   const top = Math.round((l.floor - (y - g.grabY)) / U)
   const u = Math.min(Math.max(1, top - d.u + 1), Math.max(1, c.rack.units - d.u + 1))
@@ -66,7 +73,7 @@ export function RacksPage({ project: p, routing }: { project: Project; routing: 
         // Refit a new device's face to the slot it lands in.
         const s = faceSize({ ...live.current.p, devices: { ...live.current.p.devices, [b.root.id]: b.root } }, b.root)
         b.root.label = { ...b.root.label, x: 0.05, y: Math.min(0.5, 10 / s.h), size: Math.min(b.root.label.size, 8) }
-        tidyPorts(b.root, 'front', s.w, s.h); tidyPorts(b.root, 'rear', s.w, s.h)
+        tidyAll(live.current.p, b.root)
       }
       store.update((q) => { for (const d of [b.root, ...b.children]) q.devices[d.id] = d })
     } else store.update((q) => { q.devices[b.root.id].place = place })
@@ -171,7 +178,7 @@ export function RacksPage({ project: p, routing }: { project: Project; routing: 
         <div className="toolbar">
           <button type="button" className="primary only-small" onClick={() => setPalette(true)}>Add gear</button>
           <button type="button" onClick={() => { const r = makeRack({ name: `Rack ${p.racks.length + 1}` }); store.update((q) => { q.racks.push(r) }); setSel({ type: 'rack', id: r.id }) }}>Add rack</button>
-          <Seg label="Side shown" value={view} onChange={setView} options={[['front', 'Front'], ['rear', 'Rear'], ['both', 'Both']]} />
+          <Seg label="Side shown" value={view} onChange={setView} options={VIEWS} />
           <Check label="Show cables" value={wires} onChange={setWires} />
           <ZoomButtons z={z} />
         </div>
@@ -196,7 +203,7 @@ function DragImage({ g, zoom }: { g: Drag; zoom: number }) {
   const d = g.bundle.root
   const w = d.place.at === 'rack' || d.offWidth === 220 ? 482 : d.offWidth, h = d.u * U
   const k = Math.min(zoom, 260 / w)
-  return <svg className="drag-image" width={w * k} height={h * k} viewBox={`0 0 ${w} ${h}`} style={{ left: g.px + 12, top: g.py + 12 }}><Face device={{ ...d, id: 'drag' }} side={g.fresh ? 'front' : seen(d, g.side === 'front' ? d.place.face : other(d.place.face))} w={w} h={h} /></svg>
+  return <svg className="drag-image" width={w * k} height={h * k} viewBox={`0 0 ${w} ${h}`} style={{ left: g.px + 12, top: g.py + 12 }}><Face device={{ ...d, id: 'drag' }} side={g.fresh || !isEnd(g.side) ? 'front' : seen(d, g.side === 'front' ? d.place.face : other(d.place.face))} w={w} h={h} /></svg>
 }
 
 function PaletteItem({ name, hint, make, onDrag, onAdd }: { name: string; hint: string; make: () => Bundle; onDrag: (e: RPointer, b: Bundle, fresh: boolean) => void; onAdd: (b: Bundle) => void }) {

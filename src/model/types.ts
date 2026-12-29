@@ -1,11 +1,14 @@
-export type Side = 'front' | 'rear'
-export type View = Side | 'both'
+/** Which way gear is mounted. */
+export type End = 'front' | 'rear'
+/** A face of a device. Left and right are as seen from its front. */
+export type Side = End | 'left' | 'right'
+export type View = Side | 'both' | 'all'
 
 /** Where a device sits. `face` is the way its front points. */
 export type Place =
-  | { at: 'rack'; rackId: string; u: number; face: Side } // u = lowest unit it covers, 1 is the bottom
-  | { at: 'slot'; parentId: string; slot: number; face: Side }
-  | { at: 'off'; face: Side }
+  | { at: 'rack'; rackId: string; u: number; face: End } // u = lowest unit it covers, 1 is the bottom
+  | { at: 'slot'; parentId: string; slot: number; face: End }
+  | { at: 'off'; face: End }
 
 /** Rectangle as a fraction (0..1) of the face it is drawn on. */
 export interface Region { x: number; y: number; w: number; h: number }
@@ -40,7 +43,7 @@ export interface Drive {
   watts: number
 }
 
-export interface DriveBays { region: Region; face: Side; rows: number; cols: number; upright: boolean; bays: Drive[] }
+export interface DriveBays { region: Region; face: End; rows: number; cols: number; upright: boolean; bays: Drive[] }
 
 export interface Holder { region: Region; rows: number; cols: number[]; frame: string }
 
@@ -56,6 +59,8 @@ export interface Device {
   model: string
   u: number
   fullDepth: boolean
+  /** Front to back, in mm. Sets the size of its left and right sides. */
+  depth: number
   /** Width in mm when it stands outside a rack. */
   offWidth: number
   color: string
@@ -78,6 +83,7 @@ export interface Rack {
   name: string
   units: number
   width: number // mm
+  depth: number // mm
   color: string
   numberFrom: 'bottom' | 'top'
   location: string
