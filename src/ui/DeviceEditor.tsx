@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { KINDS, kindOf, PORT_TYPES, portType, SPEEDS, startSpeed, USB_GENS } from '../model/catalog'
+import { KINDS, kindOf, PINS_MAX, PORT_TYPES, portType, SPEEDS, startSpeed, USB_GENS } from '../model/catalog'
 import { faceSize, tidyAll } from '../model/layout'
 import { copyBundle, makeDecor, makeDevice, makeDrive, makePorts, tidyPorts, uid } from '../model/make'
 import { bundleOf, childrenOf, firstFree, ownPower, placeProblem, pruneCables, rawTb, removeDevice, resizeHolder, slotCount, supplyLoads, typeName, watts } from '../model/rules'
@@ -161,6 +161,7 @@ function Ports({ p, d, edit, side, setSide }: { p: Project; d: Device; edit: Edi
   const [type, setType] = useState('rj45')
   const [speed, setSpeed] = useState('1 Gb')
   const [name, setName] = useState('')
+  const [pins, setPins] = useState({ rows: 2, cols: 20 })
   const tidy = (t: Device, s: Side) => { const { w, h } = faceSize(p, d, s); tidyPorts(t, s, w, h) }
   const groups = [...new Set(d.ports.map((q) => q.group))].map((g) => d.ports.filter((q) => q.group === g))
   /** Change ports, then drop cables that lost an end and say so. */
@@ -172,11 +173,12 @@ function Ports({ p, d, edit, side, setSide }: { p: Project; d: Device; edit: Edi
   }
   return (
     <>
-      <form className="adder" onSubmit={(e) => { e.preventDefault(); edit((t) => { t.ports.push(...makePorts({ n, type, speed, face: side, name: name.trim() || undefined })); tidy(t, side) }); setName('') }}>
+      <form className="adder" onSubmit={(e) => { e.preventDefault(); edit((t) => { t.ports.push(...makePorts({ n, type, speed, pins, face: side, name: name.trim() || undefined })); tidy(t, side) }); setName('') }}>
         <div className="grid">
           <Num label="How many" min={1} max={96} value={n} onChange={setN} />
           <Pick label="Connector" value={type} options={TYPE_OPTIONS} onChange={(v) => { setType(v); setSpeed(startSpeed(v)) }} />
           <Speed type={type} value={speed} onChange={setSpeed} />
+          {type === 'gpio' && <Pins value={pins} onChange={setPins} />}
           <Text label="Name" placeholder={portType(type).name} value={name} onChange={setName} />
           <Pick label="Side" value={side} options={SIDES} onChange={setSide} />
         </div>
@@ -189,10 +191,19 @@ function Ports({ p, d, edit, side, setSide }: { p: Project; d: Device; edit: Edi
   )
 }
 
+function Pins({ value, onChange }: { value: { rows: number; cols: number }; onChange: (v: { rows: number; cols: number }) => void }) {
+  return (
+    <>
+      <Num label="Pin rows" min={1} max={PINS_MAX.rows} value={value.rows} onChange={(rows) => onChange({ ...value, rows })} />
+      <Num label="Pins per row" min={1} max={PINS_MAX.cols} value={value.cols} onChange={(cols) => onChange({ ...value, cols })} />
+    </>
+  )
+}
+
 /** USB ports choose a generation, which also sets their color; everything else takes any text. */
 function Speed({ type, value, onChange }: { type: string; value: string; onChange: (v: string) => void }) {
   const family = portType(type).family
-  if (family === 'card') return null
+  if (family === 'card' || family === 'gpio') return null
   if (family !== 'usb') return <Text label="Speed" value={value} options={SPEEDS} onChange={onChange} />
   const known = USB_GENS.some(([k]) => k === value)
   return (
@@ -211,7 +222,7 @@ function Group({ g, edit, cut, tidy }: { g: Port[]; edit: Edit; cut: (fn: (t: De
     else {
       const base = a.name.replace(/ \d+$/, '')
       const at = t.ports.findLastIndex((q) => q.group === a.group) + 1
-      t.ports.splice(at, 0, ...makePorts({ n: n - g.length, type: a.type, speed: a.speed, face: a.face, power: a.power, name: base }, g.length + 1).map((q) => ({ ...q, group: a.group, multi: a.multi, customType: a.customType })))
+      t.ports.splice(at, 0, ...makePorts({ n: n - g.length, type: a.type, speed: a.speed, face: a.face, power: a.power, pins: a.pins, name: base }, g.length + 1).map((q) => ({ ...q, group: a.group, multi: a.multi, customType: a.customType })))
     }
     tidy(t, a.face)
   })
@@ -220,9 +231,10 @@ function Group({ g, edit, cut, tidy }: { g: Port[]; edit: Edit; cut: (fn: (t: De
       <summary><strong>{g.length} x {typeName(a)}</strong> <span className="muted">{[a.speed, a.face, g.length === 1 ? a.name : `${a.name} to ${g[g.length - 1].name}`].filter(Boolean).join(', ')}</span></summary>
       <div className="grid">
         <Num label="How many" min={1} max={96} value={g.length} onChange={setCount} />
-        <Pick label="Connector" value={a.type} options={TYPE_OPTIONS} onChange={(v) => each((q) => { if (portType(q.type).family !== portType(v).family) q.speed = startSpeed(v); q.type = v; q.power = portType(v).power ?? '' })} />
+        <Pick label="Connector" value={a.type} options={TYPE_OPTIONS} onChange={(v) => each((q) => { if (portType(q.type).family !== portType(v).family) q.speed = startSpeed(v); q.type = v; q.power = portType(v).power ?? ''; if (v === 'gpio') { q.pins ??= { rows: 2, cols: 20 }; q.multi = true } else delete q.pins })} />
         {a.type === 'custom' && <Text label="Connector name" value={a.customType} onChange={(v) => each((q) => { q.customType = v }, 'ct')} />}
         <Speed type={a.type} value={a.speed} onChange={(v) => each((q) => { q.speed = v }, 'sp')} />
+        {a.type === 'gpio' && a.pins && <Pins value={a.pins} onChange={(v) => each((q) => { q.pins = { ...v } }, 'pins')} />}
         <Pick label="Side" value={a.face} options={SIDES} onChange={(v) => edit((t) => { t.ports.forEach((q) => { if (q.group === a.group) q.face = v }); tidy(t, v) })} />
         <Pick<PowerRole> label="Power" value={a.power} options={[['', 'Does not carry power'], ['in', 'Takes power'], ['out', 'Supplies power']]} onChange={(v) => each((q) => { q.power = v })} />
       </div>

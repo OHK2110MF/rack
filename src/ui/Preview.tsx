@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent, type PointerEvent } from 'react'
-import { portType } from '../model/catalog'
+import { portSize } from '../model/catalog'
 import { faceSize } from '../model/layout'
 import type { Device, Project, Region, Side } from '../model/types'
 import { store } from '../store'
@@ -19,7 +19,7 @@ export function Preview({ project, device: d, side, picked, onPick, wholeGroup }
   if (d.drives?.face === side) items.push({ key: 'drives', name: 'Drive bays', ...px(d.drives.region), region: true })
   for (const x of d.decor) if (x.face === side) items.push({ key: 'decor:' + x.id, name: x.type, ...px(x), region: true })
   if (d.label.show) items.push({ key: 'label', name: 'Label', x: d.label.x * w, y: d.label.y * h - d.label.size, w: Math.min(w * 0.4, Math.max(20, d.name.length * d.label.size * 0.5)), h: d.label.size * 2 })
-  for (const p of d.ports) if (p.face === side) { const t = portType(p.type); items.push({ key: 'port:' + p.id, name: p.name, x: p.x * w - t.w / 2, y: p.y * h - t.h / 2, w: t.w, h: t.h }) }
+  for (const p of d.ports) if (p.face === side) { const t = portSize(p); items.push({ key: 'port:' + p.id, name: p.name, x: p.x * w - t.w / 2, y: p.y * h - t.h / 2, w: t.w, h: t.h }) }
   function px(r: Region) { return { x: r.x * w, y: r.y * h, w: r.w * w, h: r.h * h } }
 
   const move = (key: string, dx: number, dy: number, resize: boolean, undoKey: string) =>

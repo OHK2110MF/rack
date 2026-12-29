@@ -1,4 +1,4 @@
-import { kindOf, portType, RACK_19, RACK_DEPTH, U } from './catalog'
+import { kindOf, portSize, portType, RACK_19, RACK_DEPTH, U } from './catalog'
 import type { Bundle, Decor, DecorType, Device, Drive, Port, PowerRole, Project, Rack, Side } from './types'
 
 export const uid = () => crypto.randomUUID().slice(0, 13).replace('-', '')
@@ -21,13 +21,13 @@ export const makeDecor = (type: DecorType, face: Side): Decor => {
   return { id: uid(), type, face, x: 0.45, y: 0.5 - h / 2, w, h, color: color[type], text: type === 'text' ? 'Text' : '' }
 }
 
-export interface PortSpec { n: number; type: string; speed?: string; face?: Side; power?: PowerRole; name?: string }
-export function makePorts({ n, type, speed = '', face = 'front', power, name }: PortSpec, start = 1): Port[] {
+export interface PortSpec { pins?: Port['pins']; n: number; type: string; speed?: string; face?: Side; power?: PowerRole; name?: string }
+export function makePorts({ n, type, speed = '', face = 'front', power, name, pins = { rows: 2, cols: 20 } }: PortSpec, start = 1): Port[] {
   const group = uid()
   const base = name ?? portType(type).name
   return Array.from({ length: n }, (_, i) => ({
     id: uid(), group, name: n === 1 && start === 1 ? base : `${base} ${start + i}`, type, customType: '', speed,
-    power: power ?? portType(type).power ?? '', multi: false, face, x: 0.5, y: 0.5,
+    power: power ?? portType(type).power ?? '', multi: type === 'gpio', ...(type === 'gpio' ? { pins: { ...pins } } : {}), face, x: 0.5, y: 0.5,
   }))
 }
 
@@ -46,7 +46,7 @@ export function tidyPorts(d: Device, face: Side, w: number, h: number) {
   const y0 = wide ? h * 0.06 : h * 0.36
   const y1 = h * 0.94
   const gap = 7
-  const cell = (g: Port[]) => ({ cw: portType(g[0].type).w + 2, ch: portType(g[0].type).h + 3 })
+  const cell = (g: Port[]) => ({ cw: portSize(g[0]).w + 2, ch: portSize(g[0]).h + 3 })
   const maxRows = (g: Port[]) => Math.max(1, Math.floor((y1 - y0) / cell(g).ch))
   const plan = (extra: number) => groups.map((g) => Math.min(maxRows(g), g.length, (g.length >= 16 ? 2 : 1) + extra))
   const width = (rows: number[]) => groups.reduce((sum, g, i) => sum + Math.ceil(g.length / rows[i]) * cell(g).cw, gap * (groups.length - 1))

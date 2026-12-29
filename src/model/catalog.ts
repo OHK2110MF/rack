@@ -1,4 +1,4 @@
-import type { PowerRole } from './types'
+import type { Port, PowerRole } from './types'
 
 export interface PortType { key: string; name: string; w: number; h: number; family: string; power?: PowerRole; cable: string; color: string }
 
@@ -26,6 +26,7 @@ export const PORT_TYPES: PortType[] = [
   p('csi', 'CSI camera', 17, 5, 'csi', 'Ribbon', '#d9d6cc'),
   p('dsi', 'DSI display', 17, 5, 'dsi', 'Ribbon', '#d9d6cc'),
   p('mipi', 'CSI / DSI (either)', 14, 5, 'mipi', 'Ribbon', '#d9d6cc'),
+  p('gpio', 'GPIO header', 50.8, 5.1, 'gpio', 'Jumper wires', '#d6469a'),
   p('sata', 'SATA', 13, 4, 'sata', 'SATA', '#d93a3a'),
   p('sasint', 'Mini-SAS internal', 17, 7, 'sas', 'SAS', '#e07b1f'),
   p('sasext', 'Mini-SAS external', 22, 9, 'sas', 'SAS', '#e07b1f'),
@@ -49,6 +50,13 @@ export const PORT_TYPES: PortType[] = [
 const byKey = new Map(PORT_TYPES.map((t) => [t.key, t]))
 export const portType = (key: string): PortType => byKey.get(key) ?? byKey.get('custom')!
 
+/** Usual spacing between header pins, in mm. */
+export const PIN = 2.54
+export const PINS_MAX = { rows: 10, cols: 60 }
+/** Size in mm of one particular port. */
+export const portSize = (q: Pick<Port, 'type' | 'pins'>): { w: number; h: number } =>
+  q.type === 'gpio' && q.pins ? { w: q.pins.cols * PIN, h: q.pins.rows * PIN } : portType(q.type)
+
 export const SPEEDS = ['10/100 Mb', '10/100/1000 Mb', '10 Mb', '100 Mb', '1 Gb', '2.5 Gb', '5 Gb', '10 Gb', '25 Gb', '40 Gb', '100 Gb', '6 Gb SAS', '12 Gb SAS']
 /** Names offered for USB ports, with the plastic color each one usually has. */
 export const USB_GENS = [
@@ -62,7 +70,7 @@ export const USB_GENS = [
 ] as const
 /** A sensible speed to start from when a connector is chosen. */
 export const startSpeed = (key: string) => ({ usb: 'USB 3.0 (5 Gb)', rj45: '1 Gb', sfp: '10 Gb', qsfp: '40 Gb', sas: '12 Gb SAS' })[portType(key).family] ?? ''
-export const CABLE_TYPES = ['Cat 5e', 'Cat 6', 'Cat 6a', 'Cat 7', 'Cat 8', 'DAC', 'AOC', 'Fiber OM3', 'Fiber OM4', 'Fiber OS2', 'USB', 'Thunderbolt', 'SATA', 'SAS', 'Ribbon', 'HDMI', 'DisplayPort', 'VGA', 'KVM', 'Serial', 'Coax', 'Power', 'DC power', 'Custom']
+export const CABLE_TYPES = ['Cat 5e', 'Cat 6', 'Cat 6a', 'Cat 7', 'Cat 8', 'DAC', 'AOC', 'Fiber OM3', 'Fiber OM4', 'Fiber OS2', 'USB', 'Thunderbolt', 'SATA', 'SAS', 'Ribbon', 'Jumper wires', 'HDMI', 'DisplayPort', 'VGA', 'KVM', 'Serial', 'Coax', 'Power', 'DC power', 'Custom']
 export const SWATCHES = ['#2f7de1', '#19b5b0', '#2e9e4f', '#f2b705', '#e07b1f', '#d93a3a', '#d6469a', '#8b5cf6', '#22262b', '#9aa3ad', '#f4f5f3']
 
 export interface SpecDef { key: string; label: string; options?: string[] }

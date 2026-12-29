@@ -25,6 +25,8 @@ export interface Port {
   speed: string
   power: PowerRole
   multi: boolean
+  /** Pin grid of a GPIO header; other connectors have a fixed size. */
+  pins?: { rows: number; cols: number }
   face: Side
   x: number
   y: number

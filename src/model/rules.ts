@@ -91,7 +91,7 @@ export function portIndex(p: Project): Map<string, PortRef> {
   for (const device of list(p)) for (const port of device.ports) m.set(port.id, { port, device })
   return m
 }
-export const typeName = (p: Port) => (p.type === 'custom' && p.customType ? p.customType : portType(p.type).name)
+export const typeName = (p: Port) => (p.type === 'gpio' && p.pins ? `GPIO ${p.pins.rows}x${p.pins.cols}` : p.type === 'custom' && p.customType ? p.customType : portType(p.type).name)
 
 /** USB generations by name, in Mb/s, for text that gives no speed. */
 function usbSpeed(text: string): number {
@@ -124,7 +124,7 @@ export function speedOf(text: string): number {
   return Math.max(...m[1].split('/').map(Number)) * scale
 }
 
-const ADAPTS = new Set(['usb|hdmi', 'usb|dp', 'usb|rj45', 'dp|hdmi', 'sas|sata', 'mains|iec-c13', 'mains|iec-c19', 'iec-c13|iec-c19', 'lc|sfp', 'rj45|serial', 'dc|usb', 'dc|mains', 'mains|usb', 'csi|mipi', 'dsi|mipi', 'dp|vga', 'hdmi|vga'].map((x) => x.split('|').sort().join('|')))
+const ADAPTS = new Set(['usb|hdmi', 'usb|dp', 'usb|rj45', 'dp|hdmi', 'sas|sata', 'mains|iec-c13', 'mains|iec-c19', 'iec-c13|iec-c19', 'lc|sfp', 'rj45|serial', 'dc|usb', 'dc|mains', 'mains|usb', 'gpio|usb', 'gpio|serial', 'csi|mipi', 'dsi|mipi', 'dp|vga', 'hdmi|vga'].map((x) => x.split('|').sort().join('|')))
 
 export interface Finding { level: 'warn' | 'info'; text: string }
 export function checkCable(a: Port, b: Port): Finding[] {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { copyBundle, makeDevice, makeProject } from '../src/model/make'
-import { KINDS } from '../src/model/catalog'
-import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder } from '../src/model/rules'
+import { copyBundle, makeDevice, makePorts, makeProject } from '../src/model/make'
+import { KINDS, portSize } from '../src/model/catalog'
+import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder, typeName } from '../src/model/rules'
 import { exampleProject } from '../src/model/example'
 import { readProject } from '../src/model/normalize'
 import type { Device, Project } from '../src/model/types'
@@ -100,6 +100,15 @@ describe('reading files', () => {
     expect(out.racks[0].depth).toBe(700)
     expect(Object.values(out.devices).find((d) => d.kind === 'sbc')!.depth).toBe(95)
     expect(out.cables).toHaveLength(p.cables.length)
+  })
+  it('keeps GPIO header sizes and limits silly ones', () => {
+    const p = makeProject(), d = makeDevice('sbc')
+    d.ports.push(...makePorts({ n: 1, type: 'gpio' }), ...makePorts({ n: 1, type: 'gpio', pins: { rows: 3, cols: 10 } })); p.devices[d.id] = d
+    const read = () => readProject(JSON.parse(JSON.stringify(p))).devices[d.id].ports.filter((q) => q.type === 'gpio')
+    expect(read().map(typeName)).toEqual(['GPIO 2x20', 'GPIO 3x10'])
+    expect(portSize(read()[1])).toEqual({ w: 25.4, h: 3 * 2.54 })
+    d.ports.at(-1)!.pins = { rows: 1e9, cols: -4 }
+    expect(read()[1].pins).toEqual({ rows: 10, cols: 1 })
   })
   it('updates the older USB speed names', () => {
     const p = makeProject(), d = makeDevice('sbc')

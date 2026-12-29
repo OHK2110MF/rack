@@ -1,5 +1,5 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
-import { portType, U } from '../model/catalog'
+import { portSize, U } from '../model/catalog'
 import { cablePath, FRAME, unitLabel, type Column, type FaceBox, type Layout, type Routing } from '../model/layout'
 import { portIndex, typeName, watts, ownPower } from '../model/rules'
 import type { Device, Project } from '../model/types'
@@ -110,7 +110,7 @@ export function Stage(s: StageProps) {
 
         {s.onPort && l.faces.flatMap((f) => f.device.ports.map((q) => {
           if (q.face !== f.side) return null
-          const t = portType(q.type)
+          const t = portSize(q)
           const spot = l.spots.get(q.id)
           if (!spot || spot.hidden) return null
           const cls = ['port-hit', q.id === s.pending && 'pending', s.pending && s.poor?.has(q.id) && 'poor', active && (active.a === q.id || active.b === q.id) && 'end'].filter(Boolean).join(' ')

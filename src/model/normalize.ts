@@ -1,4 +1,4 @@
-import { kindOf, PORT_TYPES, RACK_19, RACK_DEPTH } from './catalog'
+import { kindOf, PINS_MAX, PORT_TYPES, RACK_19, RACK_DEPTH } from './catalog'
 import { makeDrive, uid } from './make'
 import { fits, list, pruneCables } from './rules'
 import type { Bundle, Decor, DecorType, Device, Place, Port, PowerRole, Project, Rack, Region, End, Side, Template } from './types'
@@ -35,11 +35,11 @@ function place(v: unknown): Place {
 }
 
 function port(v: unknown): Port {
-  const o = obj(v)
+  const o = obj(v), pins = obj(o.pins)
   return {
     id: id(o.id), group: id(o.group), name: str(o.name, 'Port'), type: PORT_TYPES.some((t) => t.key === o.type) ? str(o.type) : 'custom',
     customType: str(o.customType), speed: str(o.speed).replace(/^(5|10) Gb USB$/, (_, g) => (g === '5' ? 'USB 3.0 (5 Gb)' : 'USB 3.1 (10 Gb)')), power: (['in', 'out'].includes(str(o.power)) ? o.power : '') as PowerRole,
-    multi: bool(o.multi), face: side(o.face), x: num(o.x, 0.5, 0, 1), y: num(o.y, 0.5, 0, 1),
+    multi: bool(o.multi), ...(o.type === 'gpio' ? { pins: { rows: int(pins.rows, 2, 1, PINS_MAX.rows), cols: int(pins.cols, 20, 1, PINS_MAX.cols) } } : {}), face: side(o.face), x: num(o.x, 0.5, 0, 1), y: num(o.y, 0.5, 0, 1),
   }
 }
 

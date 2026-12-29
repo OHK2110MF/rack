@@ -1,5 +1,5 @@
 import { memo } from 'react'
-import { portType } from '../model/catalog'
+import { PIN, portSize, portType } from '../model/catalog'
 import { slotRects } from '../model/layout'
 import { usbColor } from '../model/rules'
 import type { Decor, Device, Port, Side } from '../model/types'
@@ -18,7 +18,7 @@ const hdmi = (w: number, h: number) => {
 
 export function PortGlyph({ port, plug }: { port: Port; plug?: string }) {
   const t = portType(port.type)
-  const { w, h } = t
+  const { w, h } = portSize(port)
   const x = -w / 2, y = -h / 2
   const hole = '#0c0e10', rim = '#b9c0c2'
   let art
@@ -51,6 +51,14 @@ export function PortGlyph({ port, plug }: { port: Port; plug?: string }) {
     case 'card':
       art = <><rect x={x} y={y} width={w} height={h} rx={0.8} fill={rim} /><rect x={x + 0.8} y={y + 0.8} width={w - 1.6} height={h - 1.6} rx={0.3} fill={hole} /><path d={`M${-w * 0.14} ${y + 0.8}h${w * 0.28}`} stroke="#c9a227" strokeWidth={0.7} /></>
       break
+    case 'gpio': {
+      const { rows, cols } = port.pins ?? { rows: 2, cols: 20 }
+      // One path for all pins keeps large headers quick to draw.
+      let pins = ''
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) pins += `M${(x + (c + 0.5) * PIN - 0.5).toFixed(2)} ${(y + (r + 0.5) * PIN - 0.5).toFixed(2)}h1v1h-1z`
+      art = <><rect x={x} y={y} width={w} height={h} rx={0.4} fill="#15181a" stroke="#6b757a" strokeWidth={0.4} /><path d={pins} fill="#d9b13b" /></>
+      break
+    }
     case 'csi': case 'dsi': case 'mipi':
       art = <><rect x={x} y={y} width={w} height={h} rx={0.6} fill="#e9e5d8" /><rect x={x} y={h / 2 - 1.6} width={w} height={1.6} rx={0.4} fill="#4a4038" /><rect x={x + 1.5} y={y + 1} width={w - 3} height={1.3} fill={hole} />{Array.from({ length: Math.floor((w - 4) / 1.5) }, (_, i) => <rect key={i} x={x + 2.2 + i * 1.5} y={y + 1.2} width={0.6} height={0.9} fill="#c9a227" />)}</>
       break
@@ -64,7 +72,7 @@ export function PortGlyph({ port, plug }: { port: Port; plug?: string }) {
     default:
       art = <><rect x={x} y={y} width={w} height={h} rx={1} fill={rim} /><rect x={x + 1.1} y={y + 1.1} width={w - 2.2} height={h - 2.2} rx={0.6} fill={hole} /></>
   }
-  return <>{art}{plug && t.family === 'hdmi' && <path d={hdmi(w - 1.8, h - 1.2)} fill={plug} stroke="#fff" strokeOpacity={0.55} strokeWidth={0.6} />}{plug && t.family !== 'hdmi' && <rect x={x + 1.8} y={y + 1} width={w - 3.6} height={h - 2} rx={1.2} fill={plug} stroke="#fff" strokeOpacity={0.55} strokeWidth={0.6} />}</>
+  return <>{art}{plug && t.family === 'hdmi' && <path d={hdmi(w - 1.8, h - 1.2)} fill={plug} stroke="#fff" strokeOpacity={0.55} strokeWidth={0.6} />}{plug && t.family === 'gpio' && <rect x={x} y={y} width={w} height={h} rx={0.4} fill="none" stroke={plug} strokeWidth={1.4} />}{plug && t.family !== 'hdmi' && t.family !== 'gpio' && <rect x={x + 1.8} y={y + 1} width={w - 3.6} height={h - 2} rx={1.2} fill={plug} stroke="#fff" strokeOpacity={0.55} strokeWidth={0.6} />}</>
 }
 
 function DecorArt({ d, w, h }: { d: Decor; w: number; h: number }) {
@@ -91,7 +99,7 @@ function labelRoom(d: Device, side: Side, w: number, h: number) {
   const y = d.label.y * h, half = d.label.size
   let end = w * 0.97
   const block = (x: number, y0: number, y1: number) => { if (x > d.label.x * w + 4 && x < end && y1 > y - half && y0 < y + half) end = x }
-  for (const p of d.ports) if (p.face === side) { const t = portType(p.type); block(p.x * w - t.w / 2, p.y * h - t.h / 2, p.y * h + t.h / 2) }
+  for (const p of d.ports) if (p.face === side) { const t = portSize(p); block(p.x * w - t.w / 2, p.y * h - t.h / 2, p.y * h + t.h / 2) }
   const ends = side === 'front' || side === 'rear'
   const boxes = [...d.decor.filter((x) => x.face === side), ...(d.drives?.face === side ? [d.drives.region] : []), ...(d.holder && ends ? [d.holder.region] : [])]
   for (const b of boxes) block(b.x * w, b.y * h, (b.y + b.h) * h)
