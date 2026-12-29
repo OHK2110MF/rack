@@ -41,6 +41,19 @@ describe('store', () => {
     expect(() => s.importText('{oops')).toThrow('not valid JSON')
     expect(() => s.importText('null')).toThrow('not a rack project')
   })
+  it('carries everything to another device', () => {
+    const s = createStore(storage)
+    s.create(exampleProject())
+    s.update((p) => { p.racks[0].notes = 'by the door'; p.settings.rate = 0.31; Object.values(p.devices)[0].fields.push({ id: 'f1', label: 'Bought', value: '2024' }) })
+    const root = Object.values(s.get().project.devices)[0]
+    s.setTemplates([{ id: 't1', name: 'Mine', bundle: { root, children: [] } }])
+    data = new Map() // a browser that has never seen this project
+    const other = createStore(storage)
+    other.importText(s.exportText())
+    expect(other.get().project).toEqual(s.get().project)
+    expect(other.get().templates).toEqual(s.get().templates)
+    expect(createStore(storage).get().project).toEqual(s.get().project)
+  })
   it('shows changes saved by another tab', () => {
     const a = createStore(storage)
     a.update((p) => { p.name = 'one' })

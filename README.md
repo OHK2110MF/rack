@@ -8,7 +8,7 @@ Design homelab racks with your own gear. There is no product catalog: you enter 
 - **Cables:** click one port, then another, on the same rack or across racks. Mismatched connectors get a warning.
 - **Power:** idle, average and full load, monthly cost, and the load on each UPS, PDU and power supply.
 
-Everything is saved in your browser only. Use **Projects > Export this project** to keep a backup or move to another computer.
+Everything is saved in your browser only. Use **Export** in the top bar to save a whole project as a file, then **Import** to open it on another device.
 
 ## Development
 

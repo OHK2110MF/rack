@@ -53,6 +53,8 @@ export function App() {
         <div className="tools">
           <button type="button" disabled={!canUndo} onClick={store.undo}>Undo</button>
           <button type="button" disabled={!canRedo} onClick={store.redo}>Redo</button>
+          <button type="button" onClick={exportProject} title="Save this whole project as a file">Export</button>
+          <ImportButton onProblem={(t) => store.toast(t, { bad: true })}>Import</ImportButton>
           <button type="button" onClick={theme}>Theme</button>
         </div>
       </header>
@@ -65,21 +67,46 @@ export function App() {
   )
 }
 
+function exportProject() {
+  const { project: p } = store.get()
+  const url = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' }))
+  const a = document.createElement('a')
+  const name = `${p.name.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'rack'}.rack.json`
+  a.href = url; a.download = name
+  a.click()
+  // Safari on iPad and iPhone asks before downloading, so keep the file available meanwhile.
+  setTimeout(() => URL.revokeObjectURL(url), 120000)
+  store.toast(`Exported ${name}. Open this site on the other device and choose Import.`)
+}
+
+function ImportButton({ children, onDone, onProblem }: { children: string; onDone?: () => void; onProblem: (text: string) => void }) {
+  const file = useRef<HTMLInputElement>(null)
+  return (
+    <>
+      <button type="button" title="Open a project file from another device" onClick={() => file.current?.click()}>{children}</button>
+      <input ref={file} type="file" accept=".json,application/json" hidden onChange={async (e) => {
+        const f = e.target.files?.[0]
+        e.target.value = ''
+        if (!f) return
+        try {
+          store.importText(await f.text())
+          const p = store.get().project
+          const n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`
+          if (!store.get().toast?.bad) store.toast(`Imported ${p.name}: ${n(p.racks.length, 'rack')}, ${n(Object.keys(p.devices).length, 'item')}, ${n(p.cables.length, 'cable')}.`)
+          onDone?.()
+        } catch (err) { onProblem(err instanceof Error ? err.message : 'That file could not be opened.') }
+      }} />
+    </>
+  )
+}
+
 function Projects({ onClose }: { onClose: () => void }) {
   const { project: p, projects } = useStore((s) => s)
   const box = useRef<HTMLDialogElement>(null)
-  const file = useRef<HTMLInputElement>(null)
   const [problem, setProblem] = useState('')
   const [sure, setSure] = useState('')
   useEffect(() => { box.current?.showModal() }, [])
   const done = (fn: () => void) => () => { fn(); onClose() }
-  const save = () => {
-    const url = URL.createObjectURL(new Blob([store.exportText()], { type: 'application/json' }))
-    const a = document.createElement('a')
-    a.href = url; a.download = `${p.name.replace(/[^\w-]+/g, '-').replace(/^-+|-+$/g, '') || 'rack'}.rack.json`
-    a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
   return (
     <dialog ref={box} onClose={onClose} onClick={(e) => { if (e.target === box.current) onClose() }}>
       <div className="dialog">
@@ -102,14 +129,8 @@ function Projects({ onClose }: { onClose: () => void }) {
         <h3>Backup</h3>
         <p className="muted">Projects are saved in this browser only. Clearing its data erases them, so export a file to keep a copy or move to another computer. The file includes My gear.</p>
         <div className="row">
-          <button type="button" onClick={save}>Export this project</button>
-          <button type="button" onClick={() => file.current?.click()}>Import a file</button>
-          <input ref={file} type="file" accept=".json,application/json" hidden onChange={async (e) => {
-            const f = e.target.files?.[0]
-            e.target.value = ''
-            if (!f) return
-            try { store.importText(await f.text()); onClose() } catch (err) { setProblem(err instanceof Error ? err.message : 'That file could not be opened.') }
-          }} />
+          <button type="button" onClick={exportProject}>Export this project</button>
+          <ImportButton onDone={onClose} onProblem={setProblem}>Import a file</ImportButton>
         </div>
         {problem && <p className="problem" role="alert">{problem}</p>}
       </div>

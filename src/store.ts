@@ -127,7 +127,7 @@ export function createStore(storage: Storage) {
       try { raw = JSON.parse(text) } catch { throw new Error('This file is not valid JSON, so it cannot be opened.') }
       const o = raw as { project?: unknown; templates?: unknown }
       const p = readProject(o?.project ?? raw)
-      if (state.projects.some((x) => x.id === p.id)) p.id = crypto.randomUUID()
+      if (state.projects.some((x) => x.id === p.id)) { p.id = crypto.randomUUID(); p.name = `${p.name} (imported)` }
       open(p, true)
       if (Array.isArray(o?.templates)) {
         const have = new Set(state.templates.map((t) => t.id))
