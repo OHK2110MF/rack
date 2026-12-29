@@ -163,7 +163,7 @@ export function speedOf(text: string): number {
   return Math.max(...m[1].split('/').map(Number)) * scale
 }
 
-const ADAPTS = new Set(['usb|hdmi', 'usb|dp', 'usb|rj45', 'dp|hdmi', 'sas|sata', 'mains|iec-c13', 'mains|iec-c19', 'iec-c13|iec-c19', 'lc|sfp', 'rj45|serial', 'dc|usb', 'dc|mains', 'mains|usb', 'gpio|usb', 'gpio|serial', 'csi|mipi', 'dsi|mipi', 'dp|vga', 'hdmi|vga'].map((x) => x.split('|').sort().join('|')))
+const ADAPTS = new Set(['usb|hdmi', 'usb|dp', 'usb|rj45', 'dp|hdmi', 'sas|sata', 'mains|iec-c13', 'mains|iec-c19', 'iec-c13|iec-c19', 'lc|sfp', 'rj45|serial', 'dc|usb', 'dc|mains', 'mains|usb', 'gpio|usb', 'gpio|serial', 'atx|satapower', 'dc|satapower', 'csi|mipi', 'dsi|mipi', 'dp|vga', 'hdmi|vga'].map((x) => x.split('|').sort().join('|')))
 
 export interface Finding { level: 'warn' | 'info'; text: string }
 export function checkCable(a: Port, b: Port): Finding[] {
@@ -201,6 +201,8 @@ export const linkProblem = (p: Project, a: string, b: string) =>
 
 export const cableDefaults = (a: Port, b: Port): Pick<Cable, 'type' | 'color'> => {
   const t = portType((a.power || portType(a.type).family === 'custom') && !b.power ? b.type : a.type)
+  const sata = [a, b].map((x) => portType(x.type)).find((x) => x.family === 'satapower')
+  if (sata && a.power && b.power) return { type: sata.cable, color: sata.color }
   return a.power && b.power ? { type: 'Power', color: '#22262b' } : { type: t.cable, color: t.color }
 }
 

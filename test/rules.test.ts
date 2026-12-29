@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { makeDevice, makePorts, makeProject, uid } from '../src/model/make'
-import { checkCable, connectProblem, monthlyCost, ownPower, rawTb, speedOf, supplyLoads, totalPower, usbColor } from '../src/model/rules'
+import { cableDefaults, checkCable, connectProblem, monthlyCost, ownPower, rawTb, speedOf, supplyLoads, totalPower, usbColor } from '../src/model/rules'
 import type { Device, Project } from '../src/model/types'
 
 const port = (type: string, speed = '') => makePorts({ n: 1, type, speed })[0]
@@ -23,6 +23,17 @@ describe('cable checks', () => {
     expect(checkCable(port('csi'), port('dsi'))[0].level).toBe('warn')
     expect(checkCable(port('csi'), port('mipi'))[0].level).toBe('info')
     expect(checkCable(port('csi'), port('csi'))).toEqual([])
+  })
+  it('knows SATA power from SATA data', () => {
+    const [data, into, out] = [port('sata'), port('satapowerin'), port('satapowerout')]
+    expect(checkCable(data, port('sata'))).toEqual([])
+    expect(checkCable(out, into)).toEqual([])
+    expect(checkCable(data, into).some((f) => f.level === 'warn')).toBe(true)
+    expect(checkCable(into, port('satapowerin'))[0].level).toBe('warn')
+    expect(checkCable(port('atx'), into).map((f) => f.level)).toEqual(['info'])
+    expect(cableDefaults(data, port('sata')).type).toBe('SATA')
+    expect(cableDefaults(out, into).type).toBe('SATA power')
+    expect(cableDefaults(port('atx'), into).type).toBe('SATA power')
   })
   it('does not take cables in a card reader', () => {
     expect(checkCable(port('sd'), port('usba'))[0].text).toContain('memory card')

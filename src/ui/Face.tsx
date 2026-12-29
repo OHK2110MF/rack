@@ -59,6 +59,12 @@ export function PortGlyph({ port, plug }: { port: Port; plug?: string }) {
       art = <><rect x={x} y={y} width={w} height={h} rx={0.4} fill="#15181a" stroke="#6b757a" strokeWidth={0.4} /><path d={pins} fill="#d9b13b" /></>
       break
     }
+    case 'sata': case 'satapower': {
+      // The L-shaped slot that stops it going in upside down; power is the wide one.
+      const n = t.family === 'sata' ? 7 : 15, step = (w - 5) / n
+      art = <><rect x={x} y={y} width={w} height={h} rx={0.6} fill="#15181a" stroke={rim} strokeWidth={0.5} /><path d={`M${x + 1.5} ${y + 1.2}h${w - 3}v${h - 2.2}h-1.2v-${h - 3.4}h-${w - 4.2}z`} fill="#555f64" />{Array.from({ length: n }, (_, i) => <rect key={i} x={x + 1.9 + i * step} y={y + 1.3} width={step * 0.55} height={0.9} fill="#d9b13b" />)}</>
+      break
+    }
     case 'csi': case 'dsi': case 'mipi':
       art = <><rect x={x} y={y} width={w} height={h} rx={0.6} fill="#e9e5d8" /><rect x={x} y={h / 2 - 1.6} width={w} height={1.6} rx={0.4} fill="#4a4038" /><rect x={x + 1.5} y={y + 1} width={w - 3} height={1.3} fill={hole} />{Array.from({ length: Math.floor((w - 4) / 1.5) }, (_, i) => <rect key={i} x={x + 2.2 + i * 1.5} y={y + 1.2} width={0.6} height={0.9} fill="#c9a227" />)}</>
       break

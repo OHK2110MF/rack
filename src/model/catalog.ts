@@ -27,7 +27,9 @@ export const PORT_TYPES: PortType[] = [
   p('dsi', 'DSI display', 17, 5, 'dsi', 'Ribbon', '#d9d6cc'),
   p('mipi', 'CSI / DSI (either)', 14, 5, 'mipi', 'Ribbon', '#d9d6cc'),
   p('gpio', 'GPIO header', 50.8, 5.1, 'gpio', 'Jumper wires', '#d6469a'),
-  p('sata', 'SATA', 13, 4, 'sata', 'SATA', '#d93a3a'),
+  p('sata', 'SATA data', 13, 4, 'sata', 'SATA', '#d93a3a'),
+  p('satapowerin', 'SATA power in', 24, 4.5, 'satapower', 'SATA power', '#f2b705', 'in'),
+  p('satapowerout', 'SATA power out', 24, 4.5, 'satapower', 'SATA power', '#f2b705', 'out'),
   p('sasint', 'Mini-SAS internal', 17, 7, 'sas', 'SAS', '#e07b1f'),
   p('sasext', 'Mini-SAS external', 22, 9, 'sas', 'SAS', '#e07b1f'),
   p('sd', 'Card reader: SD', 26, 4.5, 'card', 'Custom', '#9aa3ad'),
@@ -72,7 +74,7 @@ export const USB_GENS = [
 ] as const
 /** A sensible speed to start from when a connector is chosen. */
 export const startSpeed = (key: string) => ({ usb: 'USB 3.0 (5 Gb)', rj45: '1 Gb', sfp: '10 Gb', qsfp: '40 Gb', sas: '12 Gb SAS' })[portType(key).family] ?? ''
-export const CABLE_TYPES = ['Cat 5e', 'Cat 6', 'Cat 6a', 'Cat 7', 'Cat 8', 'DAC', 'AOC', 'Fiber OM3', 'Fiber OM4', 'Fiber OS2', 'USB', 'Thunderbolt', 'SATA', 'SAS', 'Ribbon', 'Jumper wires', 'HDMI', 'DisplayPort', 'VGA', 'KVM', 'Serial', 'Coax', 'Power', 'DC power', 'Custom']
+export const CABLE_TYPES = ['Cat 5e', 'Cat 6', 'Cat 6a', 'Cat 7', 'Cat 8', 'DAC', 'AOC', 'Fiber OM3', 'Fiber OM4', 'Fiber OS2', 'USB', 'Thunderbolt', 'SATA', 'SATA power', 'SAS', 'Ribbon', 'Jumper wires', 'HDMI', 'DisplayPort', 'VGA', 'KVM', 'Serial', 'Coax', 'Power', 'DC power', 'Custom']
 export const SWATCHES = ['#2f7de1', '#19b5b0', '#2e9e4f', '#f2b705', '#e07b1f', '#d93a3a', '#d6469a', '#8b5cf6', '#22262b', '#9aa3ad', '#f4f5f3']
 
 export interface SpecDef { key: string; label: string; options?: string[] }
