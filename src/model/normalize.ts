@@ -13,6 +13,7 @@ const num = (v: unknown, d: number, lo: number, hi: number) => {
   return typeof n === 'number' && Number.isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d
 }
 const int = (v: unknown, d: number, lo: number, hi: number) => Math.round(num(v, d, lo, hi))
+const half = (v: unknown, d: number, lo: number, hi: number) => Math.round(num(v, d, lo, hi) * 2) / 2
 const bool = (v: unknown, d = false) => (typeof v === 'boolean' ? v : d)
 const color = (v: unknown, d: string) => (typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v) ? v : d)
 const end = (v: unknown): End => (v === 'rear' ? 'rear' : 'front')
@@ -29,7 +30,7 @@ const DECOR: DecorType[] = ['led', 'button', 'screen', 'vent', 'fan', 'text', 'h
 
 function place(v: unknown): Place {
   const o = obj(v)
-  if (o.at === 'rack') return { at: 'rack', rackId: str(o.rackId), u: int(o.u, 1, 1, 100), face: end(o.face) }
+  if (o.at === 'rack') return { at: 'rack', rackId: str(o.rackId), u: half(o.u, 1, 1, 100), face: end(o.face) }
   if (o.at === 'slot') return { at: 'slot', parentId: str(o.parentId), slot: int(o.slot, 0, 0, 999), face: end(o.face) }
   return { at: 'off', face: end(o.face) }
 }
@@ -51,7 +52,7 @@ export function readDevice(v: unknown): Device {
   const hc = arr(ho?.cols, 24).map((c) => num(c, 1, 0.1, 20))
   const kind = kindOf(str(o.kind))
   return {
-    id: id(o.id), kind: kind.key, name: str(o.name, kind.name), model: str(o.model), u: int(o.u, 1, 1, 60),
+    id: id(o.id), kind: kind.key, name: str(o.name, kind.name), model: str(o.model), u: half(o.u, 1, 0.5, 60),
     fullDepth: bool(o.fullDepth, true), depth: num(o.depth, kind.depth, 5, 1500), offWidth: num(o.offWidth, 220, 30, 1200),
     color: color(o.color, '#2b3136'), textColor: color(o.textColor, '#f4f5f3'),
     finish: o.finish === 'brushed' || o.finish === 'mesh' ? o.finish : 'plain',

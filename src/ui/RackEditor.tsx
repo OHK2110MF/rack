@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { RACK_10, RACK_19 } from '../model/catalog'
-import { list, rackOf, rawTb, removeDevice, tallest, totalPower, watts } from '../model/rules'
+import { list, rackOf, rawTb, removeDevice, tallest, totalPower, usedUnits, watts } from '../model/rules'
 import type { Project, Rack } from '../model/types'
 import { store } from '../store'
 import { Color, Num, Pick, Text } from './fields'
@@ -10,7 +10,7 @@ export function RackEditor({ project: p, rack: r, onClose }: { project: Project;
   const edit = (fn: (r: Rack) => void, key = '') => store.update((q) => { const t = q.racks.find((x) => x.id === r.id); if (t) fn(t) }, key && r.id + key)
   const inside = list(p).filter((d) => rackOf(p, d) === r.id)
   const mounted = inside.filter((d) => d.place.at === 'rack')
-  const used = new Set(mounted.flatMap((d) => (d.place.at === 'rack' ? Array.from({ length: d.u }, (_, i) => (d.place as { u: number }).u + i) : []))).size
+  const used = usedUnits(p, r.id)
   const i = p.racks.findIndex((x) => x.id === r.id)
   const shift = (by: number) => store.update((q) => { const [x] = q.racks.splice(i, 1); q.racks.splice(i + by, 0, x) })
   const power = totalPower(p, inside)

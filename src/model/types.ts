@@ -6,7 +6,7 @@ export type View = Side | 'both' | 'all'
 
 /** Where a device sits. `face` is the way its front points. */
 export type Place =
-  | { at: 'rack'; rackId: string; u: number; face: End } // u = lowest unit it covers, 1 is the bottom
+  | { at: 'rack'; rackId: string; u: number; face: End } // u = lowest unit it covers, 1 is the bottom; 5.5 starts halfway up unit 5
   | { at: 'slot'; parentId: string; slot: number; face: End }
   | { at: 'off'; face: End }
 
@@ -59,6 +59,7 @@ export interface Device {
   kind: string
   name: string
   model: string
+  /** Height in rack units, in steps of 0.5. */
   u: number
   fullDepth: boolean
   /** Front to back, in mm. Sets the size of its left and right sides. */

@@ -39,13 +39,23 @@ export function placeProblem(p: Project, d: Device, place: Place): string {
 }
 export const fits = (p: Project, d: Device, place: Place) => placeProblem(p, d, place) === ''
 
+/**
+ * Whether gear should come to rest there by itself. Whole-unit gear keeps to whole units,
+ * unless half-unit neighbours leave only a gap that starts halfway.
+ */
+export function settles(p: Project, d: Device, place: Place): boolean {
+  if (!fits(p, d, place)) return false
+  if (place.at !== 'rack' || Number.isInteger(place.u) || !Number.isInteger(d.u)) return true
+  return !fits(p, d, { ...place, u: place.u - 0.5 }) && !fits(p, d, { ...place, u: place.u + 0.5 })
+}
+
 /** Highest free spot in the given rack, else in any rack. */
 export function firstFree(p: Project, d: Device, preferRack?: string): Place | null {
   const racks = [...p.racks].sort((a, b) => Number(b.id === preferRack) - Number(a.id === preferRack))
   for (const r of racks)
-    for (let u = r.units - d.u + 1; u >= 1; u--) {
+    for (let u = r.units - d.u + 1; u >= 1; u -= 0.5) {
       const place: Place = { at: 'rack', rackId: r.id, u, face: d.place.face }
-      if (fits(p, d, place)) return place
+      if (settles(p, d, place)) return place
     }
   return null
 }
@@ -80,8 +90,16 @@ export function resizeHolder(p: Project, id: string, rows: number, cols: number)
   return ''
 }
 
+/** Height in U that is taken up in a rack, counting front and rear once. */
+export function usedUnits(p: Project, rackId: string): number {
+  const halves = new Set<number>()
+  for (const { place, u } of list(p)) if (place.at === 'rack' && place.rackId === rackId) for (let i = 0; i < u * 2; i++) halves.add(place.u * 2 + i)
+  return halves.size / 2
+}
+
+/** The highest unit any gear reaches. */
 export const tallest = (p: Project, rackId: string) =>
-  Math.max(1, ...list(p).map((d) => (d.place.at === 'rack' && d.place.rackId === rackId ? d.place.u + d.u - 1 : 1)))
+  Math.max(1, ...list(p).map((d) => (d.place.at === 'rack' && d.place.rackId === rackId ? Math.ceil(d.place.u + d.u - 1) : 1)))
 
 /* ---------- ports and cables ---------- */
 

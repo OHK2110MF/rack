@@ -1,6 +1,6 @@
 import { RACK_19, U } from './catalog'
 import { childrenOf, list, rackOf } from './rules'
-import { tidyPorts } from './make'
+import { crowded, tidyPorts } from './make'
 import type { Device, End, Holder, Project, Rack, Side, View } from './types'
 
 /** All stage geometry, in millimetres. Racks stand on a shared floor. */
@@ -71,6 +71,14 @@ export function faceSize(p: Project, d: Device, side: Side = 'front'): { w: numb
 export function tidyAll(p: Project, d: Device) {
   const here = p.devices[d.id] === d ? p : { ...p, devices: { ...p.devices, [d.id]: d } }
   for (const s of ['front', 'rear', 'left', 'right'] as const) { const { w, h } = faceSize(here, d, s); tidyPorts(d, s, w, h) }
+}
+
+/** Change a device's height or place, re-tidying only the faces whose ports stop fitting. Mutates. */
+export function resize(p: Project, id: string, change: Pick<Device, 'u'> & Partial<Pick<Device, 'place'>>) {
+  const all = [p.devices[id], ...childrenOf(p, id)]
+  const faces = all.flatMap((d) => (['front', 'rear', 'left', 'right'] as const).map((s) => { const f = faceSize(p, d, s); return { d, s, ok: !crowded(d, s, f.w, f.h) } }))
+  Object.assign(p.devices[id], change)
+  for (const { d, s, ok } of faces) { const f = faceSize(p, d, s); if (ok && crowded(d, s, f.w, f.h)) tidyPorts(d, s, f.w, f.h) }
 }
 
 /** Slotted gear grouped by row, nearest first as seen from that side of the mount. */

@@ -33,6 +33,13 @@ export function makePorts({ n, type, speed = '', face = 'front', power, name, pi
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
+/** Whether ports on a face overlap or hang over its edge, as they can after it gets shorter. */
+export function crowded(d: Device, face: Side, w: number, h: number): boolean {
+  const at = d.ports.filter((q) => q.face === face).map((q) => ({ x: q.x * w, y: q.y * h, ...portSize(q) }))
+  return at.some((a, i) => a.y - a.h / 2 < -0.5 || a.y + a.h / 2 > h + 0.5 ||
+    at.slice(i + 1).some((b) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 - 0.5 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 - 0.5))
+}
+
 /** Lay out every port of one face in tidy blocks. Mutates positions. `w`,`h` are the face size in mm. */
 export function tidyPorts(d: Device, face: Side, w: number, h: number) {
   const ports = d.ports.filter((p) => p.face === face)

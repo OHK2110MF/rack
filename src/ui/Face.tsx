@@ -127,7 +127,7 @@ export const Face = memo(function Face({ device: d, side, w, h, plugs, ears }: F
         <rect width={w} height={h} rx={1.5} fill={d.color} />
         {d.finish !== 'plain' && <rect width={w} height={h} fill={`url(#m${pid})`} />}
         <path d={`M0 .6H${w}`} stroke="#fff" strokeOpacity={0.22} strokeWidth={1.2} /><path d={`M0 ${h - 0.6}H${w}`} stroke="#000" strokeOpacity={0.4} strokeWidth={1.2} />
-        {ears && [6, w - 6].flatMap((x) => [6.5, h - 6.5].map((y) => <ellipse key={`${x},${y}`} cx={x} cy={y} rx={3.2} ry={2.1} fill="#0c0e10" fillOpacity={0.75} stroke={ink} strokeOpacity={0.35} strokeWidth={0.5} />))}
+        {ears && [6, w - 6].flatMap((x) => (h < 30 ? [h / 2] : [6.5, h - 6.5]).map((y) => <ellipse key={`${x},${y}`} cx={x} cy={y} rx={3.2} ry={2.1} fill="#0c0e10" fillOpacity={0.75} stroke={ink} strokeOpacity={0.35} strokeWidth={0.5} />))}
         {d.holder && !ends && <><rect x={w * 0.04} y={h * 0.12} width={w * 0.92} height={h * 0.76} rx={2} fill={d.holder.frame} /><rect x={w * 0.04 + 2} y={h * 0.12 + 2} width={Math.max(1, w * 0.92 - 4)} height={Math.max(1, h * 0.76 - 4)} rx={1} fill="#0c0e10" fillOpacity={0.6} /></>}
         {d.holder && ends && slotRects(d.holder, w, h, side).map((r, i) => (
           <g key={i}><rect x={r.x - 1.5} y={r.y - 1.5} width={r.w + 3} height={r.h + 3} fill={d.holder!.frame} /><rect x={r.x} y={r.y} width={r.w} height={r.h} rx={1} fill="#0c0e10" fillOpacity={0.55} /></g>

@@ -16,7 +16,7 @@ export function Text({ label, value, onChange, options, placeholder, wide, autoF
 }
 
 /** Keeps what you type while it is not a valid number yet; restores the real value on leaving. */
-export function Num({ label, value, onChange, min = 0, max = 1e6, step = 1, unit }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; unit?: string }) {
+export function Num({ label, value, onChange, min = 0, max = 1e6, step = 1, unit, exact }: { label: string; value: number; onChange: (v: number) => void; min?: number; max?: number; step?: number; unit?: string; /** Accept only multiples of step. */ exact?: boolean }) {
   const [draft, setDraft] = useState(String(value))
   const [editing, setEditing] = useState(false)
   useEffect(() => { if (!editing) setDraft(String(value)) }, [value, editing])
@@ -28,7 +28,7 @@ export function Num({ label, value, onChange, min = 0, max = 1e6, step = 1, unit
         onChange={(e) => {
           setDraft(e.target.value)
           const n = e.target.valueAsNumber
-          if (Number.isFinite(n) && n >= min && n <= max && (step < 1 || Number.isInteger(n))) onChange(n)
+          if (Number.isFinite(n) && n >= min && n <= max && (step < 1 && !exact ? true : Number.isInteger(n / step))) onChange(n)
         }}
       />
     </Field>

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { copyBundle, makeDevice, makePorts, makeProject } from '../src/model/make'
 import { KINDS, portSize } from '../src/model/catalog'
-import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder, typeName } from '../src/model/rules'
+import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder, settles, tallest, typeName, usedUnits } from '../src/model/rules'
 import { exampleProject } from '../src/model/example'
+import { faceSize, resize } from '../src/model/layout'
 import { readProject } from '../src/model/normalize'
 import type { Device, Project } from '../src/model/types'
 
@@ -44,6 +45,60 @@ describe('placing gear', () => {
     const p = makeProject()
     inRack(p, makeDevice('computer', { u: 12 }), 1)
     expect(firstFree(p, makeDevice('blank'))).toBeNull()
+  })
+})
+
+describe('half units', () => {
+  const setup = () => {
+    const p = makeProject(), rackId = p.racks[0].id
+    const at = (u: number) => ({ at: 'rack' as const, rackId, u, face: 'front' as const })
+    const add = (h: number, u: number) => { const d = makeDevice('blank', { u: h, place: at(u) }); p.devices[d.id] = d; return d }
+    return { p, rackId, at, add, one: makeDevice('blank'), half: makeDevice('blank', { u: 0.5 }) }
+  }
+  it('fits two in one unit and no third', () => {
+    const { p, at, add, half, one, rackId } = setup()
+    add(0.5, 3)
+    expect(fits(p, half, at(3))).toBe(false)
+    expect(fits(p, half, at(3.5))).toBe(true)
+    expect(fits(p, one, at(3))).toBe(false)
+    add(0.5, 3.5)
+    expect(usedUnits(p, rackId)).toBe(1)
+    expect(fits(p, one, at(4))).toBe(true)
+  })
+  it('stops at the top of the rack', () => {
+    const { p, at, add, half, one, rackId } = setup()
+    expect(fits(p, half, at(12.5))).toBe(true)
+    expect(fits(p, half, at(13))).toBe(false)
+    expect(fits(p, one, at(12.5))).toBe(false)
+    expect(firstFree(p, half)).toMatchObject({ u: 12.5 })
+    add(0.5, 12.5)
+    expect(tallest(p, rackId)).toBe(12)
+    expect(firstFree(p, one)).toMatchObject({ u: 11 })
+  })
+  it('keeps whole gear on whole units unless only a half-way gap is left', () => {
+    const { p, at, add, one } = setup()
+    expect(settles(p, one, at(5.5))).toBe(false)
+    add(0.5, 5); add(0.5, 6.5)
+    expect(settles(p, one, at(5.5))).toBe(true)
+  })
+  it('survives saving, and rounds odd sizes', () => {
+    const { p, add } = setup()
+    const a = add(0.5, 4.5), b = add(1.5, 6)
+    const read = () => readProject(JSON.parse(JSON.stringify(p))).devices
+    expect(read()[a.id]).toMatchObject({ u: 0.5, place: { u: 4.5 } })
+    expect(read()[b.id].u).toBe(1.5)
+    a.u = 0.1; b.u = 1.7
+    expect(read()[a.id].u).toBe(0.5); expect(read()[b.id].u).toBe(1.5)
+  })
+  it('re-tidies ports only when a shorter face crowds them', () => {
+    const { p, at } = setup()
+    const d = makeDevice('switch', { place: at(1) }); p.devices[d.id] = d
+    resize(p, d.id, { u: 0.5 })
+    const s = faceSize(p, d)
+    for (const q of d.ports.filter((x) => x.face === 'front')) { const h = portSize(q).h / 2; expect(q.y * s.h - h).toBeGreaterThan(-0.5); expect(q.y * s.h + h).toBeLessThan(s.h + 0.5) }
+    const xs = d.ports.map((q) => [q.x, q.y])
+    resize(p, d.id, { u: 2 })
+    expect(d.ports.map((q) => [q.x, q.y])).toEqual(xs)
   })
 })
 

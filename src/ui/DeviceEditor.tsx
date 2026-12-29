@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { KINDS, kindOf, PINS_MAX, PORT_TYPES, portType, SPEEDS, startSpeed, USB_GENS } from '../model/catalog'
-import { faceSize, tidyAll } from '../model/layout'
+import { faceSize, resize, tidyAll } from '../model/layout'
 import { copyBundle, makeDecor, makeDevice, makeDrive, makePorts, tidyPorts, uid } from '../model/make'
 import { bundleOf, childrenOf, firstFree, ownPower, placeProblem, pruneCables, rawTb, removeDevice, resizeHolder, slotCount, supplyLoads, typeName, watts } from '../model/rules'
 import type { DecorType, Device, End, Place, Port, PowerRole, Project, Side } from '../model/types'
@@ -108,6 +108,20 @@ function Details({ p, d, edit }: { p: Project; d: Device; edit: Edit }) {
     setProblem(why)
     if (!why) edit((t) => Object.assign(t, change))
   }
+  /** Keep it where it is if possible, else start at the whole unit or slide down from the top. */
+  const setHeight = (u: number) => {
+    const at = d.place
+    const spots: Place[] = [at]
+    if (at.at === 'rack') {
+      const units = p.racks.find((r) => r.id === at.rackId)?.units ?? 0
+      if (Number.isInteger(u)) spots.unshift({ ...at, u: Math.floor(at.u) })
+      if (u <= units && at.u + u - 1 > units) spots.push({ ...at, u: units - u + 1 })
+    }
+    const next = { ...d, u }
+    const place = spots.find((s) => !placeProblem(p, next, s))
+    setProblem(place ? '' : placeProblem(p, next, spots[spots.length - 1]))
+    if (place) store.update((q) => resize(q, d.id, { u, place }))
+  }
   const pl = d.place
   const where = pl.at === 'rack' ? 'rack:' + pl.rackId : pl.at === 'slot' ? 'slot:' + pl.parentId : 'off'
   const holders = Object.values(p.devices).filter((h) => h.holder && h.id !== d.id && !d.holder)
@@ -125,12 +139,13 @@ function Details({ p, d, edit }: { p: Project; d: Device; edit: Edit }) {
         <Text label="Name" value={d.name} onChange={(v) => edit((t) => { t.name = v }, 'name')} />
         <Text label="Model" value={d.model} placeholder="Make and model, or your own build" onChange={(v) => edit((t) => { t.model = v }, 'model')} />
         <Pick label="Type" value={d.kind} options={KINDS.map((k) => [k.key, k.name] as const)} onChange={(v) => edit((t) => { t.kind = v })} />
-        <Num label="Height" unit="U" min={1} max={60} value={d.u} onChange={(v) => tryFit(pl.at === 'rack' && rack && pl.u + v - 1 > rack.units && v <= rack.units ? { u: v, place: { ...pl, u: rack.units - v + 1 } } : { u: v })} />
+        <Num label="Height" unit="U" min={0.5} max={60} step={0.5} exact value={d.u} onChange={setHeight} />
       </div>
       <h3>Position</h3>
       <div className="grid">
         <Pick label="Where" value={where} onChange={goTo} options={[['off', 'Off the rack'], ...p.racks.map((r) => ['rack:' + r.id, r.name] as const), ...holders.map((h) => ['slot:' + h.id, `In ${h.name}`] as const)]} />
-        {pl.at === 'rack' && rack && <Num label="Lowest unit" min={1} max={rack.units} value={fromTop ? rack.units - pl.u + 1 : pl.u} onChange={(v) => tryFit({ place: { ...pl, u: fromTop ? rack.units - v + 1 : v } })} />}
+        {pl.at === 'rack' && rack && <Num label="Lowest unit" min={1} max={rack.units} value={fromTop ? rack.units - Math.floor(pl.u) + 1 : Math.floor(pl.u)} onChange={(v) => tryFit({ place: { ...pl, u: (fromTop ? rack.units - v + 1 : v) + (pl.u % 1) } })} />}
+        {pl.at === 'rack' && <Pick label="Starts" value={pl.u % 1 ? 'half' : 'whole'} options={[['whole', 'At the bottom of that unit'], ['half', 'Halfway up that unit']]} onChange={(v) => tryFit({ place: { ...pl, u: Math.floor(pl.u) + (v === 'half' ? 0.5 : 0) } })} />}
         {pl.at === 'slot' && <Num label="Slot" min={1} max={slotCount(p.devices[pl.parentId])} value={pl.slot + 1} onChange={(v) => tryFit({ place: { ...pl, slot: v - 1 } })} />}
         <Pick label="Its front faces" value={pl.face} options={ENDS} onChange={(face) => tryFit({ place: { ...pl, face } })} />
         <Num label="Depth" unit="mm" min={5} max={1500} value={Math.round(d.depth)} onChange={(v) => edit((t) => { t.depth = v }, 'depth')} />
