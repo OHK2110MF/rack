@@ -1,5 +1,5 @@
 import { kindOf, portType } from './catalog'
-import type { Bundle, Cable, Device, Place, Port, Project } from './types'
+import type { Bundle, Cable, Device, End, Place, Port, Project } from './types'
 
 export const list = (p: Project) => Object.values(p.devices)
 export const childrenOf = (p: Project, id: string) =>
@@ -40,7 +40,22 @@ export function placeProblem(p: Project, d: Device, place: Place): string {
 export const fits = (p: Project, d: Device, place: Place) => placeProblem(p, d, place) === ''
 
 /**
- * Whether gear should come to rest there by itself. Whole-unit gear keeps to whole units,
+ * Where gear dropped near `low` (its lowest unit, any fraction) lands: the nearest half unit that is free.
+ * Whole-unit gear leans a little toward whole units, so lining it up stays easy.
+ */
+export function snapUnit(p: Project, d: Device, rackId: string, low: number, face: End): Place & { at: 'rack' } {
+  const units = p.racks.find((r) => r.id === rackId)?.units ?? 1
+  const at = (u: number) => ({ at: 'rack' as const, rackId, u: Math.min(Math.max(1, u), Math.max(1, units - d.u + 1)), face })
+  const lean = Number.isInteger(d.u) ? 0.1 : 0
+  const cost = (u: number) => Math.abs(u - low) + (Number.isInteger(u) ? 0 : lean)
+  const base = Math.floor(low * 2) / 2
+  // Up to about half a unit away, so a drop slightly inside a neighbour slides into the gap beside it.
+  const near = [base - 0.5, base, base + 0.5, base + 1].filter((u) => cost(u) <= 0.6).sort((a, b) => cost(a) - cost(b)).map(at)
+  return near.find((x) => fits(p, d, x)) ?? near[0]
+}
+
+/**
+ * Whether gear should be put there automatically. Whole-unit gear keeps to whole units,
  * unless half-unit neighbours leave only a gap that starts halfway.
  */
 export function settles(p: Project, d: Device, place: Place): boolean {

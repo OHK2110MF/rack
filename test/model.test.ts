@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { copyBundle, makeDevice, makePorts, makeProject, makeWireless } from '../src/model/make'
 import { KINDS, portSize } from '../src/model/catalog'
-import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder, settles, tallest, typeName, usedUnits } from '../src/model/rules'
+import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder, settles, snapUnit, tallest, typeName, usedUnits } from '../src/model/rules'
 import { exampleProject } from '../src/model/example'
 import { airPath, faceSize, layout, resize } from '../src/model/layout'
 import { readProject } from '../src/model/normalize'
@@ -80,6 +80,19 @@ describe('half units', () => {
     expect(settles(p, one, at(5.5))).toBe(false)
     add(0.5, 5); add(0.5, 6.5)
     expect(settles(p, one, at(5.5))).toBe(true)
+  })
+  it('lets whole gear drop into any free half position', () => {
+    const { p, rackId, add, one } = setup()
+    const drop = (low: number) => snapUnit(p, one, rackId, low, 'front').u
+    expect([5, 5.2, 5.5, 5.8, 6].map(drop)).toEqual([5, 5, 5.5, 6, 6])
+    add(0.5, 5) // the top half of unit 5 is free, and so is unit 6
+    expect(drop(5.1)).toBe(5.5)
+    expect(drop(5.5)).toBe(5.5)
+    expect(drop(6)).toBe(6)
+    add(1, 8)
+    expect(drop(7.5)).toBe(7) // slides out from under unit 8
+    expect(fits(p, one, snapUnit(p, one, rackId, 8, 'front'))).toBe(false) // right on top is still refused
+    expect(drop(-3)).toBe(1); expect(drop(99)).toBe(12)
   })
   it('survives saving, and rounds odd sizes', () => {
     const { p, add } = setup()

@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerE
 import { KINDS, U } from '../model/catalog'
 import { faceSize, FRAME, layout, seen, tidyAll, type FaceBox, type Layout, type Routing } from '../model/layout'
 import { copyBundle, makeDevice, makeRack } from '../model/make'
-import { firstFree, fits, list, placeProblem, settles } from '../model/rules'
+import { firstFree, fits, list, placeProblem, snapUnit } from '../model/rules'
 import { exampleProject } from '../model/example'
 import type { Bundle, End, Place, Project, Side, View } from '../model/types'
 import { store, useStore } from '../store'
@@ -44,10 +44,7 @@ function aim(p: Project, l: Layout, g: Drag, x: number, y: number): { place: Pla
   if (!c.rack) return { place: { at: 'off', face }, ghost: { x: c.x - FRAME, y: c.y - 4, w: c.w + FRAME * 2, h: c.h + 4 + FRAME, ok: true, text: 'Keep off the rack' } }
   const rack = c.rack
   const low = (l.floor - (y - g.grabY)) / U - d.u + 1
-  const near = (step: number): Place & { at: 'rack' } => ({ at: 'rack', rackId: rack.id, u: Math.min(Math.max(1, Math.round(low / step) * step), Math.max(1, rack.units - d.u + 1)), face })
-  // Whole-unit gear snaps to whole units, or into a gap that half-unit gear has left.
-  const whole = near(Number.isInteger(d.u) ? 1 : 0.5), gap = near(0.5)
-  const place = !fits(p, d, whole) && settles(p, d, gap) ? gap : whole
+  const place = snapUnit(p, d, rack.id, low, face)
   const u = place.u
   const why = placeProblem(p, d, place)
   return { place: why ? null : place, ghost: { x: c.x, y: l.floor - (u + d.u - 1) * U, w: c.w, h: d.u * U, ok: !why, text: text(why) } }
@@ -150,7 +147,7 @@ export function RacksPage({ project: p, routing }: { project: Project; routing: 
       const r = p.racks.find((x) => x.id === (t.place as { rackId: string }).rackId)!
       for (let u = t.place.u + by; u >= 1 && u + t.u - 1 <= r.units; u += by) {
         const place = { ...t.place, u }
-        if (settles(p, t, place)) { store.update((q) => { q.devices[t.id].place = place }, 'nudge' + t.id); pick(t.id); return }
+        if (fits(p, t, place)) { store.update((q) => { q.devices[t.id].place = place }, 'nudge' + t.id); pick(t.id); return }
       }
     }
   }
