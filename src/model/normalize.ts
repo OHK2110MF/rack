@@ -88,6 +88,7 @@ export function readProject(v: unknown): Project {
   const p: Project = {
     version: 1, id: id(o.id), name: str(o.name, 'Imported project') || 'Imported project', racks, devices: {},
     cables: arr(o.cables).map((x) => { const c = obj(x); return { id: id(c.id), a: str(c.a), b: str(c.b), type: str(c.type), color: color(c.color, '#9aa3ad'), length: str(c.length), label: str(c.label), notes: str(c.notes) } }),
+    wireless: arr(o.wireless).map((x) => { const c = obj(x); return { id: id(c.id), a: str(c.a), b: str(c.b), type: str(c.type), network: str(c.network), speed: str(c.speed), color: color(c.color, '#8b5cf6'), notes: str(c.notes) } }),
     settings: { currency: str(st.currency, '$', 8), rate: num(st.rate, 0.15, 0, 1e5), load: num(st.load, 30, 0, 100) },
   }
   const seen = new Set<string>()
@@ -109,7 +110,7 @@ export function readProject(v: unknown): Project {
   }
   pruneCables(p)
   const cableIds = new Set<string>()
-  for (const c of p.cables) { if (cableIds.has(c.id)) c.id = uid(); cableIds.add(c.id) }
+  for (const c of [...p.cables, ...p.wireless]) { if (cableIds.has(c.id)) c.id = uid(); cableIds.add(c.id) }
   return p
 }
 

@@ -1,5 +1,5 @@
 import { kindOf, portSize, portType, RACK_19, RACK_DEPTH, U } from './catalog'
-import type { Bundle, Decor, DecorType, Device, Drive, Port, PowerRole, Project, Rack, Side } from './types'
+import type { Wireless, Bundle, Decor, DecorType, Device, Drive, Port, PowerRole, Project, Rack, Side } from './types'
 
 export const uid = () => crypto.randomUUID().slice(0, 13).replace('-', '')
 
@@ -7,9 +7,12 @@ export const makeRack = (over: Partial<Rack> = {}): Rack =>
   ({ id: uid(), name: 'New rack', units: 12, width: RACK_19, depth: RACK_DEPTH, color: '#23282c', numberFrom: 'bottom', location: '', notes: '', ...over })
 
 export const makeProject = (name = 'My homelab'): Project => ({
-  version: 1, id: uid(), name, racks: [makeRack({ name: 'Rack 1' })], devices: {}, cables: [],
+  version: 1, id: uid(), name, racks: [makeRack({ name: 'Rack 1' })], devices: {}, cables: [], wireless: [],
   settings: { currency: '$', rate: 0.15, load: 30 },
 })
+
+export const makeWireless = (a: string, b: string, over: Partial<Wireless> = {}): Wireless =>
+  ({ id: uid(), a, b, type: 'Wi-Fi', network: '', speed: '', color: '#8b5cf6', notes: '', ...over })
 
 export const makeDrive = (over: Partial<Drive> = {}): Drive =>
   ({ filled: false, label: '', model: '', tb: 0, media: 'HDD', iface: 'SATA', serial: '', pool: '', color: '', watts: 0, ...over })

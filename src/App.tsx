@@ -92,7 +92,7 @@ function ImportButton({ children, onDone, onProblem }: { children: string; onDon
           store.importText(await f.text())
           const p = store.get().project
           const n = (k: number, w: string) => `${k} ${w}${k === 1 ? '' : 's'}`
-          if (!store.get().toast?.bad) store.toast(`Imported ${p.name}: ${n(p.racks.length, 'rack')}, ${n(Object.keys(p.devices).length, 'item')}, ${n(p.cables.length, 'cable')}.`)
+          if (!store.get().toast?.bad) store.toast(`Imported ${p.name}: ${n(p.racks.length, 'rack')}, ${n(Object.keys(p.devices).length, 'item')}, ${n(p.cables.length, 'cable')}${p.wireless.length ? `, ${p.wireless.length} wireless` : ''}.`)
           onDone?.()
         } catch (err) { onProblem(err instanceof Error ? err.message : 'That file could not be opened.') }
       }} />

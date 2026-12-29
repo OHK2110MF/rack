@@ -104,6 +104,18 @@ export interface Cable {
   notes: string
 }
 
+/** A wireless connection. Its ends are gear, not ports. */
+export interface Wireless {
+  id: string
+  a: string
+  b: string
+  type: string
+  network: string
+  speed: string
+  color: string
+  notes: string
+}
+
 export interface Settings { currency: string; rate: number; load: number }
 
 export interface Project {
@@ -113,6 +125,7 @@ export interface Project {
   racks: Rack[]
   devices: Record<string, Device>
   cables: Cable[]
+  wireless: Wireless[]
   settings: Settings
 }
 

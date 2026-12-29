@@ -1,5 +1,5 @@
 import { cableDefaults, portIndex } from './rules'
-import { makeDevice, makeDrive, makePorts, makeProject, makeRack, tidyPorts, uid } from './make'
+import { makeDevice, makeDrive, makePorts, makeProject, makeRack, makeWireless, tidyPorts, uid } from './make'
 import { RACK_19, U } from './catalog'
 import type { Device, Project } from './types'
 import { tidyAll } from './layout'
@@ -67,5 +67,6 @@ export function exampleProject(): Project {
   link(ups, 'Outlet 1', pdu1, 'Mains in')
   ;[sw, n1, n2].forEach((d, i) => link(pdu1, `Outlet ${i + 1}`, d, 'Power in'))
   ;[a, b].forEach((d, i) => link(pdu2, `Outlet ${i + 1}`, d, 'Power in'))
+  p.wireless.push(makeWireless(router.id, pis[2].id, { type: 'Wi-Fi 6', network: 'homelab', speed: '5 GHz' }))
   return p
 }

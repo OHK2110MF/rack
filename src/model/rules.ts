@@ -62,10 +62,11 @@ export function firstFree(p: Project, d: Device, preferRack?: string): Place | n
 
 export const bundleOf = (p: Project, id: string): Bundle => ({ root: p.devices[id], children: childrenOf(p, id) })
 
-/** Drop cables whose ports are gone. */
+/** Drop cables whose ports are gone, and wireless links whose gear is gone. */
 export function pruneCables(p: Project) {
   const ports = new Set(list(p).flatMap((d) => d.ports.map((x) => x.id)))
   p.cables = p.cables.filter((c) => ports.has(c.a) && ports.has(c.b))
+  p.wireless = p.wireless.filter((w) => p.devices[w.a] && p.devices[w.b] && w.a !== w.b)
 }
 
 export function removeDevice(p: Project, id: string) {
@@ -173,6 +174,10 @@ export function connectProblem(p: Project, a: string, b: string, ignore?: string
       return `${r.device.name} ${r.port.name} is already in use. Unplug it first, or allow several cables on that port.`
   return ''
 }
+
+/** Why these two pieces of gear cannot be linked wirelessly, or ''. */
+export const linkProblem = (p: Project, a: string, b: string) =>
+  !p.devices[a] || !p.devices[b] ? 'Choose gear at both ends.' : a === b ? 'Choose two different pieces of gear.' : ''
 
 export const cableDefaults = (a: Port, b: Port): Pick<Cable, 'type' | 'color'> => {
   const t = portType((a.power || portType(a.type).family === 'custom') && !b.power ? b.type : a.type)

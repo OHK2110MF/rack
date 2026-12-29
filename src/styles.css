@@ -156,6 +156,16 @@ input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(-
 .cable:hover .wire { stroke-width: 4.5; }
 .cable.on .casing { stroke: var(--accent); stroke-width: 9; }
 .cable.on .wire { stroke-width: 4.5; }
+.cable.air .wire { stroke-dasharray: 2 8; stroke-width: 3.5; }
+.cable.air .casing { stroke-dasharray: 2 8; }
+.cable.air.on .casing { stroke-dasharray: none; stroke-width: 7; opacity: .45; }
+.cable .radio { cursor: pointer; }
+.cable .radio > circle { stroke: var(--casing); stroke-width: 1; }
+.cable .radio path { stroke: #fff; stroke-width: 1.5; }
+.cable .radio .dot { fill: #fff; stroke: none; }
+.cables.faint { opacity: .3; }
+.linking .gear { cursor: pointer; }
+.cable-row i.air { background: repeating-linear-gradient(currentColor 0 5px, transparent 5px 10px); box-shadow: none; }
 .cable.dim { opacity: .16; }
 .passive { pointer-events: none; opacity: .8; }
 .port-hit { fill: transparent; cursor: pointer; }
@@ -177,7 +187,7 @@ input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(-
 .cable-row strong { font-weight: 500; }
 .cable-row em { font-style: normal; font-weight: 600; color: var(--bad); }
 .cable-form { padding: 4px 16px 16px; display: grid; gap: 10px; justify-items: start; }
-.cable-form > .grid, .ends { width: 100%; }
+.cable-form > .grid, .cable-form > .field, .ends { width: 100%; }
 .ends { border: 0; margin: 0; padding: 0; min-width: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .ends legend { font-size: 13px; color: var(--soft); padding: 0 0 3px; }
 .pad { padding: 14px 16px; }

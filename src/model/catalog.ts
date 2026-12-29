@@ -57,6 +57,8 @@ export const PINS_MAX = { rows: 10, cols: 60 }
 export const portSize = (q: Pick<Port, 'type' | 'pins'>): { w: number; h: number } =>
   q.type === 'gpio' && q.pins ? { w: q.pins.cols * PIN, h: q.pins.rows * PIN } : portType(q.type)
 
+export const WIRELESS_TYPES = ['Wi-Fi', 'Wi-Fi 4', 'Wi-Fi 5', 'Wi-Fi 6', 'Wi-Fi 6E', 'Wi-Fi 7', 'Bluetooth', 'Zigbee', 'Z-Wave', 'Thread', 'LoRa', 'Cellular', 'Point-to-point radio']
+
 export const SPEEDS = ['10/100 Mb', '10/100/1000 Mb', '10 Mb', '100 Mb', '1 Gb', '2.5 Gb', '5 Gb', '10 Gb', '25 Gb', '40 Gb', '100 Gb', '6 Gb SAS', '12 Gb SAS']
 /** Names offered for USB ports, with the plastic color each one usually has. */
 export const USB_GENS = [

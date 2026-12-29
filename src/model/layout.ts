@@ -142,7 +142,7 @@ export function layout(p: Project, view: View, compact = false): Layout {
       cx += w + pull + FRAME * 2 + GAP
     }
   if (off.length || !compact || !p.racks.length) for (const side of sides) {
-    if (off.length && !useful(null, side)) continue
+    if (off.length && side !== 'front' && !useful(null, side)) continue
     const w = isEnd(side) ? offEnds.wide : offSides.wide
     columns.push({ key: 'off' + side, rack: null, side, x: cx, y: floor - offH, w, h: offH, right: cx + w })
     cx += w + FRAME * 2 + GAP
@@ -243,6 +243,36 @@ export function layout(p: Project, view: View, compact = false): Layout {
       }
     }
   return { w: cx - GAP + MARGIN - FRAME, h: floor + 90, floor, columns, faces, slots, pullouts, spots }
+}
+
+export interface AirSpot { x: number; y: number; column: number }
+/** Where wireless links meet a device: on the frame beside racked gear, in the corner of anything else. */
+export function airSpots(p: Project, l: Layout, id: string): AirSpot[] {
+  const out = l.faces.filter((f) => f.device.id === id).map((f) => {
+    const c = l.columns[f.column]
+    return c.rack && !f.parentId ? { x: c.x + c.w + FRAME / 2, y: f.y + f.h / 2, column: f.column } : { x: f.x + f.w - 9, y: f.y + 9, column: f.column }
+  })
+  const d = p.devices[id], pl = d?.place
+  if (out.length || pl?.at !== 'rack') return out
+  // Hidden behind other gear in this view.
+  return l.columns.flatMap((c, column) => (c.rack?.id === pl.rackId ? [{ x: c.x + c.w + FRAME / 2, y: l.floor - (pl.u - 1 + d.u / 2) * U, column }] : []))
+}
+
+/** The closest pair of drawings of two devices, and an arc between them. */
+export function airPath(p: Project, l: Layout, a: string, b: string, n: number): { a: AirSpot; b: AirSpot; d: string } | null {
+  let best: [AirSpot, AirSpot] | null = null, near = Infinity
+  for (const x of airSpots(p, l, a)) for (const y of airSpots(p, l, b)) {
+    const far = Math.hypot(x.x - y.x, x.y - y.y)
+    if (far < near) { near = far; best = [x, y] }
+  }
+  if (!best) return null
+  const [s, e] = best
+  const extra = (n % 4) * 10
+  // Links within one rack bow out beside it; the rest arch over.
+  const [cx, cy] = Math.abs(s.x - e.x) < 30
+    ? [Math.max(s.x, e.x) + 45 + near * 0.35 + extra, (s.y + e.y) / 2]
+    : [(s.x + e.x) / 2, Math.max(-20, Math.min(s.y, e.y) - 30 - near * 0.2 - extra)]
+  return { a: s, b: e, d: `M${r(s.x)} ${r(s.y)}Q${r(cx)} ${r(cy)} ${r(e.x)} ${r(e.y)}` }
 }
 
 export type Routing = 'tidy' | 'loose'

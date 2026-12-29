@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest'
-import { copyBundle, makeDevice, makePorts, makeProject } from '../src/model/make'
+import { copyBundle, makeDevice, makePorts, makeProject, makeWireless } from '../src/model/make'
 import { KINDS, portSize } from '../src/model/catalog'
 import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder, settles, tallest, typeName, usedUnits } from '../src/model/rules'
 import { exampleProject } from '../src/model/example'
-import { faceSize, resize } from '../src/model/layout'
+import { airPath, faceSize, layout, resize } from '../src/model/layout'
 import { readProject } from '../src/model/normalize'
 import type { Device, Project } from '../src/model/types'
 
@@ -99,6 +99,34 @@ describe('half units', () => {
     const xs = d.ports.map((q) => [q.x, q.y])
     resize(p, d.id, { u: 2 })
     expect(d.ports.map((q) => [q.x, q.y])).toEqual(xs)
+  })
+})
+
+describe('wireless links', () => {
+  const linked = () => {
+    const p = makeProject(), a = makeDevice('router', { name: 'AP' }), b = makeDevice('blank', { name: 'Laptop', place: { at: 'off', face: 'front' } })
+    a.place = { at: 'rack', rackId: p.racks[0].id, u: 3, face: 'front' }
+    p.devices[a.id] = a; p.devices[b.id] = b
+    p.wireless.push(makeWireless(a.id, b.id, { type: 'Wi-Fi 6', network: 'home' }))
+    return { p, a, b }
+  }
+  it('need no ports, survive saving, and go with their gear', () => {
+    const { p, b } = linked()
+    const back = readProject(JSON.parse(JSON.stringify(p)))
+    expect(back.wireless).toEqual(p.wireless)
+    removeDevice(back, b.id)
+    expect(back.wireless).toEqual([])
+  })
+  it('opens projects saved before they existed, and drops broken ones', () => {
+    const { p, a } = linked()
+    expect(readProject({ ...p, wireless: undefined }).wireless).toEqual([])
+    expect(readProject({ ...p, wireless: [makeWireless(a.id, a.id), makeWireless(a.id, 'gone'), null] }).wireless).toEqual([])
+  })
+  it('are drawn in every view, even to gear hidden behind other gear', () => {
+    const { p, a, b } = linked()
+    a.fullDepth = false
+    const back = makeDevice('blank', { fullDepth: false, place: { at: 'rack', rackId: p.racks[0].id, u: 3, face: 'rear' } }); p.devices[back.id] = back
+    for (const v of ['front', 'rear', 'left', 'right', 'both', 'all'] as const) for (const compact of [true, false]) expect(airPath(p, layout(p, v, compact), a.id, b.id, 0)?.d).toMatch(/^M[\d.-]+ /)
   })
 })
 

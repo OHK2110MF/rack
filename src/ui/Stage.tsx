@@ -1,6 +1,6 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { portSize, U } from '../model/catalog'
-import { cablePath, FRAME, unitLabel, type Column, type FaceBox, type Layout, type Routing } from '../model/layout'
+import { airPath, airSpots, cablePath, FRAME, unitLabel, type Column, type FaceBox, type Layout, type Routing } from '../model/layout'
 import { portIndex, typeName, watts, ownPower } from '../model/rules'
 import type { Device, Project } from '../model/types'
 import { Face } from './Face'
@@ -26,6 +26,9 @@ export interface StageProps {
   pending?: string | null
   /** Ports that would raise a warning with the pending one. */
   poor?: Set<string>
+  /** Wireless mode: gear is clickable. */
+  onGear?: (id: string) => void
+  pendingGear?: string | null
   selectedCable?: string
   onCable?: (id: string) => void
 }
@@ -39,6 +42,8 @@ export function Stage(s: StageProps) {
   const plugs = useMemo(() => new Map(p.cables.flatMap((c) => [[c.a, c.color], [c.b, c.color]] as const)), [p.cables])
   const both = new Set(l.columns.map((c) => c.side)).size > 1
   const active = p.cables.find((c) => c.id === s.selectedCable)
+  const activeAir = p.wireless.find((c) => c.id === s.selectedCable)
+  const tone = (c: object) => (active || activeAir ? (c === active || c === activeAir ? 'cable on' : 'cable dim') : 'cable')
 
   const portTip = (e: PointerEvent, id: string) => {
     const r = index.get(id)
@@ -51,16 +56,16 @@ export function Stage(s: StageProps) {
     const w = ownPower(p, d)
     setTip({ x: e.clientX, y: e.clientY, title: d.name, lines: [d.model, ...['cpu', 'ram', 'storage', 'managed', 'cooling'].map((k) => d.specs[k]), w.max ? `${watts(w.idle)} idle, ${watts(w.max)} max` : ''].filter(Boolean) })
   }
-  const spotP = s.pending ? l.spots.get(s.pending) : null
+  const spotP = s.pending ? l.spots.get(s.pending) : s.pendingGear ? airSpots(p, l, s.pendingGear)[0] : null
 
   return (
     <>
       <svg
-        ref={s.svgRef} className={s.onPort ? 'stage wiring' : 'stage'} width={l.w * zoom} height={l.h * zoom} viewBox={`0 0 ${l.w} ${l.h}`}
+        ref={s.svgRef} className={s.onPort ? 'stage wiring' : s.onGear ? 'stage linking' : 'stage'} width={l.w * zoom} height={l.h * zoom} viewBox={`0 0 ${l.w} ${l.h}`}
         onPointerDown={(e) => { if (e.target === e.currentTarget) s.onEmpty?.() }}
         onPointerLeave={() => { setTip(null); setCursor(null) }}
         onPointerMove={(e) => {
-          if (!s.pending) return
+          if (!s.pending && !s.pendingGear) return
           const m = e.currentTarget.getScreenCTM()
           if (m) { const q = new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); setCursor({ x: q.x, y: q.y }) }
         }}
@@ -74,9 +79,10 @@ export function Stage(s: StageProps) {
           return (
             <g
               key={f.key} transform={`translate(${f.x} ${f.y}) scale(${f.scale})`} className={`gear${picked ? ' picked' : ''}`} opacity={s.dragging === d.id ? 0.35 : 1}
-              tabIndex={s.onDeviceDown ? 0 : undefined} role={s.onDeviceDown ? 'button' : undefined} aria-label={s.onDeviceDown ? `${d.name}, ${f.side}` : undefined} data-device={d.name}
+              tabIndex={s.onDeviceDown || s.onGear ? 0 : undefined} role={s.onDeviceDown || s.onGear ? 'button' : undefined} aria-label={s.onDeviceDown || s.onGear ? `${d.name}, ${f.side}` : undefined} data-device={d.name}
               onPointerDown={(e) => { if (s.onDeviceDown) { e.stopPropagation(); setTip(null); s.onDeviceDown(e, f) } }}
-              onKeyDown={(e) => s.onDeviceKey?.(e, d)}
+              onClick={() => s.onGear?.(d.id)}
+              onKeyDown={(e) => { if (s.onGear && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); s.onGear(d.id) } else s.onDeviceKey?.(e, d) }}
               onPointerMove={(e) => { if (e.pointerType === 'mouse' && !s.onPort && !e.buttons) { e.stopPropagation(); deviceTip(e, d) } }}
               onPointerOut={() => setTip(null)}
             >
@@ -93,15 +99,30 @@ export function Stage(s: StageProps) {
         ))}
 
         {s.cables && (
-          <g className={s.onCable ? 'cables' : 'cables passive'}>
+          <g className={`cables${s.onCable && !s.onGear ? '' : ' passive'}${s.onGear ? ' faint' : ''}`}>
             {p.cables.map((c, i) => {
               const a = l.spots.get(c.a), b = l.spots.get(c.b)
               if (!a || !b) return null
               const d = cablePath(l, a, b, s.routing, i)
               return (
-                <g key={c.id} className={active ? (active === c ? 'cable on' : 'cable dim') : 'cable'} onClick={() => s.onCable?.(c.id)}>
+                <g key={c.id} className={tone(c)} onClick={() => s.onCable?.(c.id)}>
                   <path d={d} className="casing" /><path d={d} stroke={c.color} className="wire" /><path d={d} className="hit" />
                   {[a, b].map((q, n) => q.hidden && <circle key={n} cx={q.x} cy={q.y} r={3.5} fill="var(--panel)" stroke={c.color} strokeWidth={2} />)}
+                </g>
+              )
+            })}
+          </g>
+        )}
+
+        {s.cables && (
+          <g className={s.onCable && !s.pending && !s.pendingGear ? 'cables' : 'cables passive'}>
+            {p.wireless.map((c, i) => {
+              const air = airPath(p, l, c.a, c.b, i)
+              if (!air) return null
+              return (
+                <g key={c.id} className={`${tone(c)} air`} data-link={`${p.devices[c.a].name}/${p.devices[c.b].name}`} onClick={() => s.onCable?.(c.id)}>
+                  <path d={air.d} className="casing" /><path d={air.d} stroke={c.color} className="wire" /><path d={air.d} className="hit" />
+                  {[air.a, air.b].map((q, n) => <g key={n} transform={`translate(${q.x} ${q.y})`} className="radio"><circle r={8} fill={c.color} /><path d="M-4.6 -1.2a6.5 6.5 0 0 1 9.2 0M-2.5 1.2a3.5 3.5 0 0 1 5 0" /><circle cy={3.6} r={1.1} className="dot" /></g>)}
                 </g>
               )
             })}
@@ -117,7 +138,7 @@ export function Stage(s: StageProps) {
           return <rect key={q.id} className={cls} data-port={`${f.device.name}/${q.name}`} x={spot.x - (t.w / 2 + 1) * f.scale} y={spot.y - (t.h / 2 + 1) * f.scale} width={(t.w + 2) * f.scale} height={(t.h + 2) * f.scale} rx={2} onClick={() => s.onPort!(q.id)} onPointerMove={(e) => { if (e.pointerType === 'mouse') portTip(e, q.id) }} onPointerOut={() => setTip(null)} />
         }))}
 
-        {l.faces.map((f) => f.device.id === s.selectedDevice && <g key={f.key} className="outline"><rect x={f.x - 1.5} y={f.y - 1.5} width={f.w + 3} height={f.h + 3} rx={3} /><rect x={f.x - 1.5} y={f.y - 1.5} width={f.w + 3} height={f.h + 3} rx={3} /></g>)}
+        {l.faces.map((f) => (f.device.id === s.selectedDevice || f.device.id === s.pendingGear || (activeAir && (f.device.id === activeAir.a || f.device.id === activeAir.b))) && <g key={f.key} className="outline"><rect x={f.x - 1.5} y={f.y - 1.5} width={f.w + 3} height={f.h + 3} rx={3} /><rect x={f.x - 1.5} y={f.y - 1.5} width={f.w + 3} height={f.h + 3} rx={3} /></g>)}
         {spotP && cursor && <path className="rubber" d={`M${spotP.x} ${spotP.y}L${cursor.x} ${cursor.y}`} />}
         {s.ghost && <g className={s.ghost.ok ? 'ghost' : 'ghost bad'}><rect x={s.ghost.x} y={s.ghost.y} width={s.ghost.w} height={s.ghost.h} rx={2} /><text x={s.ghost.x + s.ghost.w / 2} y={s.ghost.y + s.ghost.h / 2} textAnchor="middle" dominantBaseline="central">{s.ghost.text}</text></g>}
       </svg>

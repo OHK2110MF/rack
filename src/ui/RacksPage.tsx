@@ -183,7 +183,7 @@ export function RacksPage({ project: p, routing }: { project: Project; routing: 
           <button type="button" className="primary only-small" onClick={() => setPalette(true)}>Add gear</button>
           <button type="button" onClick={() => { const r = makeRack({ name: `Rack ${p.racks.length + 1}` }); store.update((q) => { q.racks.push(r) }); setSel({ type: 'rack', id: r.id }) }}>Add rack</button>
           <Seg label="Side shown" value={view} onChange={setView} options={VIEWS} />
-          <Check label="Show cables" value={wires} onChange={setWires} />
+          <Check label="Show cables and wireless" value={wires} onChange={setWires} />
           <ZoomButtons z={z} />
         </div>
         <div className="canvas" ref={z.box} onPointerDown={(e) => { if (e.target === e.currentTarget) setSel(null) }}>
