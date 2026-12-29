@@ -3,6 +3,7 @@
 Design homelab racks with your own gear. There is no product catalog: you enter each thing you own and the planner draws it.
 
 - **Wireless:** link any two pieces of gear without a cable, with type, network name and band.
+- **Patch panels:** while you plug in a cable, see what the other side of every jack goes to.
 - **Brush panels:** run any cable through one or more of them, from front to rear.
 - **Half units:** gear can be 0.5U, 1.5U and so on, and can start halfway up a unit.
 - **Racks:** any number, any height, 19 inch, 10 inch or custom width. See them from the front, rear, left or right; side views are open, and gear in mounts is pulled out beside the rack so nothing hides.

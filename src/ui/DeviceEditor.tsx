@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { KINDS, kindOf, PINS_MAX, PORT_TYPES, portType, SPEEDS, startSpeed, USB_GENS } from '../model/catalog'
 import { faceSize, resize, tidyAll } from '../model/layout'
-import { copyBundle, makeDecor, makeDevice, makeDrive, makePorts, tidyPorts, uid } from '../model/make'
+import { copyBundle, makeDecor, makeDevice, makeDrive, makePorts, numberJacks, tidyPorts, uid } from '../model/make'
 import { bundleOf, childrenOf, firstFree, ownPower, placeProblem, pruneCables, rawTb, removeDevice, resizeHolder, slotCount, supplyLoads, typeName, watts } from '../model/rules'
 import type { DecorType, Device, End, Place, Port, PowerRole, Project, Side } from '../model/types'
 import { store } from '../store'
@@ -51,7 +51,7 @@ export function DeviceEditor({ project: p, device: d, onClose, onSelect }: { pro
   const [big, setBig] = useState(false)
   useEffect(() => { setPicked('') }, [d.id])
   const kind = kindOf(d.kind)
-  const edit = (fn: (d: Device) => void, key = '') => store.update((q) => { const t = q.devices[d.id]; if (t) fn(t) }, key && d.id + key)
+  const edit = (fn: (d: Device) => void, key = '') => store.update((q) => { const t = q.devices[d.id]; if (t) { fn(t); numberJacks(t) } }, key && d.id + key)
   const tabs: [Tab, string][] = [['details', 'Details'], ['ports', 'Ports'], ['drives', 'Drives'], ['slots', 'Slots'], ['power', 'Power'], ['look', 'Look']]
   const lookAt = (s: Side) => { setSide(s); setPicked('') }
 
@@ -182,7 +182,7 @@ function Ports({ p, d, edit, side, setSide }: { p: Project; d: Device; edit: Edi
   /** Change ports, then drop cables that lost an end and say so. */
   const cut = (fn: (t: Device) => void) => {
     const before = p.cables.length
-    store.update((q) => { fn(q.devices[d.id]); pruneCables(q) })
+    store.update((q) => { fn(q.devices[d.id]); numberJacks(q.devices[d.id]); pruneCables(q) })
     const gone = before - store.get().project.cables.length
     if (gone) store.toast(`Removed ${gone} cable${gone > 1 ? 's' : ''} that used those ports.`, { undo: true })
   }

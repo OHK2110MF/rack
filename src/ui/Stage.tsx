@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { portSize, U } from '../model/catalog'
 import { airPath, airSpots, brushSpots, cableRun, FRAME, unitLabel, type Column, type FaceBox, type Layout, type Routing } from '../model/layout'
-import { passes, portIndex, typeName, watts, ownPower } from '../model/rules'
+import { otherSide, passes, portIndex, typeName, watts, ownPower } from '../model/rules'
 import type { Device, Project } from '../model/types'
 import { Face } from './Face'
 
@@ -38,14 +38,24 @@ export interface StageProps {
 
 export function Stage(s: StageProps) {
   const { project: p, layout: l, zoom } = s
-  const [tip, setTip] = useState<{ x: number; y: number; title: string; lines: string[] } | null>(null)
+  const [tip, setTip] = useState<{ x: number; y: number; title: string; lines: string[]; far?: { port: string; to: string } } | null>(null)
+  /** The patch panel port under the pointer: whatever is behind it lights up. */
+  const [over, setOver] = useState('')
   const [cursor, setCursor] = useState<{ x: number; y: number } | null>(null)
   const index = useMemo(() => portIndex(p), [p])
   const cableAt = useMemo(() => new Map(p.cables.flatMap((c) => [[c.a, c], [c.b, c]] as const)), [p.cables])
   const plugs = useMemo(() => new Map(p.cables.flatMap((c) => [[c.a, c.color], [c.b, c.color]] as const)), [p.cables])
+  /** Patch panel ports whose other side is plugged in, with that cable's color. */
+  const behind = useMemo(() => {
+    const m = new Map<string, string>()
+    if (s.onPort) for (const d of Object.values(p.devices)) if (d.kind === 'patch') for (const q of d.ports) { const o = otherSide(p, index, q.id); if (o?.to) m.set(q.id, plugs.get(o.port.id) ?? '#9aa3ad') }
+    return m
+  }, [p, index, plugs, !!s.onPort])
   const both = new Set(l.columns.map((c) => c.side)).size > 1
   const active = p.cables.find((c) => c.id === s.selectedCable)
   const activeAir = p.wireless.find((c) => c.id === s.selectedCable)
+  const behindPorts = useMemo(() => (over ? otherSide(p, index, over)?.ports : undefined), [p, index, over])
+  const lit = (c: { a: string; b: string }) => !!behindPorts && behindPorts.has(c.a) && behindPorts.has(c.b)
   const tone = (c: object) => (active || activeAir ? (c === active || c === activeAir ? 'cable on' : 'cable dim') : 'cable')
 
   const portTip = (e: PointerEvent, id: string) => {
@@ -53,7 +63,9 @@ export function Stage(s: StageProps) {
     if (!r) return
     const c = cableAt.get(id)
     const other = c && index.get(c.a === id ? c.b : c.a)
-    setTip({ x: e.clientX, y: e.clientY, title: `${r.device.name}: ${r.port.name}`, lines: [[typeName(r.port), r.port.speed].filter(Boolean).join(', '), other ? `Plugged into ${other.device.name}: ${other.port.name}` : 'Free'] })
+    const o = otherSide(p, index, id)
+    setOver(o ? id : '')
+    setTip({ x: e.clientX, y: e.clientY, far: o ? { port: o.port.name, to: o.to } : undefined, title: `${r.device.name}: ${r.port.name}`, lines: [[typeName(r.port), r.port.speed].filter(Boolean).join(', '), other ? `Plugged into ${other.device.name}: ${other.port.name}` : 'Free'].filter(Boolean) })
   }
   const deviceTip = (e: PointerEvent, d: Device) => {
     const w = ownPower(p, d)
@@ -108,8 +120,9 @@ export function Stage(s: StageProps) {
               const run = cableRun(p, l, c, s.routing, i)
               if (!run) return null
               const { d } = run
+              const cls = lit(c) ? 'cable on' : tone(c)
               return (
-                <g key={c.id} className={tone(c)} onClick={() => s.onCable?.(c.id)}>
+                <g key={c.id} className={cls} data-cable={c.id} onClick={() => s.onCable?.(c.id)}>
                   <path d={d} className="casing" /><path d={d} stroke={c.color} className="wire" /><path d={d} className="hit" />
                   {run.holes.map((q, n) => <ellipse key={`h${n}`} cx={q.x} cy={q.y} rx={4.5} ry={3.5} fill="#060708" stroke={c.color} strokeWidth={1.6} />)}
                   {run.ends.map((q, n) => q.hidden && <circle key={n} cx={q.x} cy={q.y} r={3.5} fill="var(--panel)" stroke={c.color} strokeWidth={2} />)}
@@ -136,20 +149,25 @@ export function Stage(s: StageProps) {
 
         {s.onPass && l.faces.map((f) => passes(f.device) && <rect key={f.key} className={`pass-hit${s.via?.includes(f.device.id) ? ' on' : ''}`} data-pass={f.device.name} x={f.x + 1} y={f.y + 1} width={f.w - 2} height={f.h - 2} rx={2} onClick={() => s.onPass!(f.device.id)} />)}
 
+        {l.faces.flatMap((f) => f.device.ports.map((q) => {
+          const color = q.face === f.side && behind.get(q.id), spot = l.spots.get(q.id)
+          return color && spot ? <circle key={'b' + q.id} className="behind" data-behind={`${f.device.name}/${q.name}`} cx={spot.x + (portSize(q).w / 2 - 1) * f.scale} cy={spot.y - (portSize(q).h / 2 - 1) * f.scale} r={2.6} fill={color} /> : null
+        }))}
+
         {s.onPort && l.faces.flatMap((f) => f.device.ports.map((q) => {
           if (q.face !== f.side) return null
           const t = portSize(q)
           const spot = l.spots.get(q.id)
           if (!spot || spot.hidden) return null
-          const cls = ['port-hit', q.id === s.pending && 'pending', s.pending && s.poor?.has(q.id) && 'poor', active && (active.a === q.id || active.b === q.id) && 'end'].filter(Boolean).join(' ')
-          return <rect key={q.id} className={cls} data-port={`${f.device.name}/${q.name}`} x={spot.x - (t.w / 2 + 1) * f.scale} y={spot.y - (t.h / 2 + 1) * f.scale} width={(t.w + 2) * f.scale} height={(t.h + 2) * f.scale} rx={2} onClick={() => s.onPort!(q.id)} onPointerMove={(e) => { if (e.pointerType === 'mouse') portTip(e, q.id) }} onPointerOut={() => setTip(null)} />
+          const cls = ['port-hit', q.id === s.pending && 'pending', s.pending && s.poor?.has(q.id) && 'poor', active && (active.a === q.id || active.b === q.id) && 'end', behindPorts?.has(q.id) && q.id !== over && 'end'].filter(Boolean).join(' ')
+          return <rect key={q.id} className={cls} data-port={`${f.device.name}/${q.name}`} x={spot.x - (t.w / 2 + 1) * f.scale} y={spot.y - (t.h / 2 + 1) * f.scale} width={(t.w + 2) * f.scale} height={(t.h + 2) * f.scale} rx={2} onClick={() => s.onPort!(q.id)} onPointerMove={(e) => { if (e.pointerType === 'mouse') portTip(e, q.id) }} onPointerOut={() => { setTip(null); setOver('') }} />
         }))}
 
         {l.faces.map((f) => (f.device.id === s.selectedDevice || f.device.id === s.pendingGear || (activeAir && (f.device.id === activeAir.a || f.device.id === activeAir.b))) && <g key={f.key} className="outline"><rect x={f.x - 1.5} y={f.y - 1.5} width={f.w + 3} height={f.h + 3} rx={3} /><rect x={f.x - 1.5} y={f.y - 1.5} width={f.w + 3} height={f.h + 3} rx={3} /></g>)}
         {spotP && cursor && <path className="rubber" d={`M${spotP.x} ${spotP.y}L${cursor.x} ${cursor.y}`} />}
         {s.ghost && <g className={s.ghost.ok ? 'ghost' : 'ghost bad'}><rect x={s.ghost.x} y={s.ghost.y} width={s.ghost.w} height={s.ghost.h} rx={2} /><text x={s.ghost.x + s.ghost.w / 2} y={s.ghost.y + s.ghost.h / 2} textAnchor="middle" dominantBaseline="central">{s.ghost.text}</text></g>}
       </svg>
-      {tip && <div className="tip" role="presentation" style={{ left: Math.min(tip.x + 14, window.innerWidth - 270), top: Math.min(tip.y + 16, window.innerHeight - 130) }}><strong>{tip.title}</strong>{tip.lines.map((t, i) => <span key={i}>{t}</span>)}</div>}
+      {tip && <div className="tip" role="presentation" style={{ left: Math.min(tip.x + 14, window.innerWidth - 270), top: Math.min(tip.y + 16, window.innerHeight - 130) }}><strong>{tip.title}</strong>{tip.far && <span className="far">Other side ({tip.far.port})<b>{tip.far.to || 'Nothing plugged in'}</b></span>}{tip.lines.map((t, i) => <span key={i}>{t}</span>)}</div>}
     </>
   )
 }

@@ -25,6 +25,8 @@ export interface Port {
   speed: string
   power: PowerRole
   multi: boolean
+  /** On a patch panel: which jack it belongs to. The front and rear port of one jack share a number. */
+  jack?: number
   /** Pin grid of a GPIO header; other connectors have a fixed size. */
   pins?: { rows: number; cols: number }
   face: Side

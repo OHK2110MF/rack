@@ -62,6 +62,7 @@ export function exampleProject(): Project {
   pis.forEach((pi, i) => link(pi, 'LAN', sw, `Port ${5 + i}`, { color: '#2e9e4f', length: '0.3 m' }))
   link(patch, 'Front 1', sw, 'Port 9', { length: '0.2 m' })
   link(patch, 'Front 2', sw, 'Port 10', { length: '0.2 m' })
+  link(patch, 'Rear 1', n1, 'LAN 1', { length: '1 m' }); link(patch, 'Rear 2', n2, 'LAN 1', { length: '1 m' })
   link(n1, '10G 1', sw, 'SFP+ 1', { length: '2 m', via: [brush.id] }); link(n2, '10G 1', sw, 'SFP+ 2', { length: '2 m', via: [brush.id] })
   link(n1, 'HBA', a, 'SAS 1', { length: '3 m', label: 'tank' }); link(n2, 'HBA', b, 'SAS 1', { length: '3 m', label: 'backup' })
   link(wall, 'Outlet 1', ups, 'Mains in'); link(wall, 'Outlet 2', pdu2, 'Mains in')

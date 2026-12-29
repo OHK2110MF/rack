@@ -34,6 +34,24 @@ export function makePorts({ n, type, speed = '', face = 'front', power, name, pi
   }))
 }
 
+/**
+ * Give every port of a patch panel its jack number. Numbers already set stay, so renaming or removing
+ * ports never re-pairs the rest; new ports fill the lowest free jack. Mutates.
+ */
+export function numberJacks(d: Device) {
+  if (d.kind !== 'patch') return
+  for (const face of ['front', 'rear'] as const) {
+    const ports = d.ports.filter((q) => q.face === face)
+    const used = new Set<number>()
+    const loose = ports.filter((q) => { if (!q.jack || used.has(q.jack)) return true; used.add(q.jack); return false })
+    // First time round, untouched names such as "Front 3" say which jack they are.
+    const named = loose.length === ports.length ? ports.map((q) => Number(/^(?:Front|Rear) (\d+)$/.exec(q.name)?.[1] ?? 0)) : []
+    if (named.length && named.every((n) => n > 0) && new Set(named).size === named.length) { ports.forEach((q, i) => { q.jack = named[i] }); continue }
+    let n = 1
+    for (const q of loose) { while (used.has(n)) n++; q.jack = n; used.add(n) }
+  }
+}
+
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v))
 
 /** Whether ports on a face overlap or hang over its edge, as they can after it gets shorter. */
@@ -152,6 +170,7 @@ export function makeDevice(kind: string, over: Partial<Device> = {}): Device {
   const w = small || k.key === 'outlet' ? d.offWidth : RACK_19
   tidyPorts(d, 'front', w, d.u * U)
   tidyPorts(d, 'rear', w, d.u * U)
+  numberJacks(d)
   return d
 }
 

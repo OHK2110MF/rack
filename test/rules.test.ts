@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { makeDevice, makePorts, makeProject, uid } from '../src/model/make'
-import { cableDefaults, checkCable, connectProblem, monthlyCost, ownPower, rawTb, speedOf, supplyLoads, totalPower, usbColor } from '../src/model/rules'
+import { makeDevice, makePorts, makeProject, numberJacks, uid } from '../src/model/make'
+import { cableDefaults, checkCable, connectProblem, jacks, monthlyCost, otherSideText, portIndex, ownPower, rawTb, speedOf, supplyLoads, totalPower, usbColor } from '../src/model/rules'
+import { readProject } from '../src/model/normalize'
 import type { Device, Project } from '../src/model/types'
 
 const port = (type: string, speed = '') => makePorts({ n: 1, type, speed })[0]
@@ -62,6 +63,54 @@ describe('cable checks', () => {
     a.ports[0].multi = true
     expect(connectProblem(p, a.ports[0].id, b.ports[1].id)).toBe('')
     expect(connectProblem(p, a.ports[1].id, a.ports[1].id)).toContain('two different')
+  })
+})
+
+describe('patch panels', () => {
+  const setup = () => {
+    const p = makeProject()
+    const add = (kind: string, name: string) => { const d = makeDevice(kind, { name, place: { at: 'off', face: 'front' } }); p.devices[d.id] = d; return d }
+    const a = add('patch', 'A'), b = add('patch', 'B'), sw = add('switch', 'Switch')
+    const at = (d: Device, name: string) => d.ports.find((q) => q.name === name)!
+    const text = (id: string) => otherSideText(p, portIndex(p), id)
+    return { p, a, b, sw, at, text }
+  }
+  it('tell you what the other side is plugged into, from either side', () => {
+    const { p, a, sw, at, text } = setup()
+    expect(text(at(a, 'Front 3').id)).toBe('Other side (Rear 3) has nothing plugged in')
+    cable(p, at(a, 'Rear 3').id, sw.ports[4].id)
+    expect(text(at(a, 'Front 3').id)).toBe(`Other side (Rear 3) goes to Switch: ${sw.ports[4].name}`)
+    expect(text(at(a, 'Rear 3').id)).toBe('Other side (Front 3) has nothing plugged in')
+    expect(text(at(a, 'Front 4').id)).toContain('nothing')
+    expect(text(sw.ports[0].id)).toBe('')
+  })
+  it('follow the cable through a second panel, and stop at loops', () => {
+    const { p, a, b, sw, at, text } = setup()
+    cable(p, at(a, 'Rear 1').id, at(b, 'Rear 7').id)
+    cable(p, at(b, 'Front 7').id, sw.ports[0].id)
+    expect(text(at(a, 'Front 1').id)).toBe(`Other side (Rear 1) goes to B: Rear 7, then Switch: ${sw.ports[0].name}`)
+    cable(p, at(a, 'Rear 2').id, at(b, 'Rear 2').id); cable(p, at(b, 'Front 2').id, at(a, 'Front 2').id)
+    expect(text(at(a, 'Front 2').id)).toContain('B: Rear 2')
+  })
+  it('keep jacks paired when ports are renamed, removed, added or saved', () => {
+    const { p, a, at } = setup()
+    const rearOf = (d: Device, front: string) => jacks(d).find((j) => j.front?.name === front)?.rear?.name
+    at(a, 'Front 1').name = 'Bedroom 2'
+    a.ports = a.ports.filter((q) => q.name !== 'Front 3')
+    numberJacks(a)
+    expect(rearOf(a, 'Bedroom 2')).toBe('Rear 1')
+    expect(rearOf(a, 'Front 4')).toBe('Rear 4')
+    expect(jacks(a)).toHaveLength(24)
+    const back = readProject(JSON.parse(JSON.stringify(p))).devices[a.id]
+    expect(rearOf(back, 'Bedroom 2')).toBe('Rear 1')
+    a.ports.push(...makePorts({ n: 1, type: 'rj45', name: 'New' })); numberJacks(a)
+    expect(rearOf(a, 'New')).toBe('Rear 3')
+  })
+  it('work in projects saved before jacks were numbered', () => {
+    const { p, a } = setup()
+    a.ports = a.ports.filter((q) => q.name !== 'Front 2')
+    const back = readProject(JSON.parse(JSON.stringify(p, (k, v) => (k === 'jack' ? undefined : v)))).devices[a.id]
+    expect(jacks(back).find((j) => j.front?.name === 'Front 3')!.rear!.name).toBe('Rear 3')
   })
 })
 

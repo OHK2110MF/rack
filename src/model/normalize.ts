@@ -1,5 +1,5 @@
 import { kindOf, PINS_MAX, PORT_TYPES, RACK_19, RACK_DEPTH } from './catalog'
-import { makeDrive, uid } from './make'
+import { makeDrive, numberJacks, uid } from './make'
 import { fits, list, pruneCables } from './rules'
 import type { Bundle, Decor, DecorType, Device, Place, Port, PowerRole, Project, Rack, Region, End, Side, Template } from './types'
 
@@ -40,7 +40,7 @@ function port(v: unknown): Port {
   return {
     id: id(o.id), group: id(o.group), name: str(o.name, 'Port'), type: PORT_TYPES.some((t) => t.key === o.type) ? str(o.type) : 'custom',
     customType: str(o.customType), speed: str(o.speed).replace(/^(5|10) Gb USB$/, (_, g) => (g === '5' ? 'USB 3.0 (5 Gb)' : 'USB 3.1 (10 Gb)')), power: (['in', 'out'].includes(str(o.power)) ? o.power : '') as PowerRole,
-    multi: bool(o.multi), ...(o.type === 'gpio' ? { pins: { rows: int(pins.rows, 2, 1, PINS_MAX.rows), cols: int(pins.cols, 20, 1, PINS_MAX.cols) } } : {}), face: side(o.face), x: num(o.x, 0.5, 0, 1), y: num(o.y, 0.5, 0, 1),
+    multi: bool(o.multi), ...(o.jack ? { jack: int(o.jack, 1, 1, 9999) } : {}), ...(o.type === 'gpio' ? { pins: { rows: int(pins.rows, 2, 1, PINS_MAX.rows), cols: int(pins.cols, 20, 1, PINS_MAX.cols) } } : {}), face: side(o.face), x: num(o.x, 0.5, 0, 1), y: num(o.y, 0.5, 0, 1),
   }
 }
 
@@ -51,7 +51,7 @@ export function readDevice(v: unknown): Device {
   const bays = arr(dr?.bays)
   const hc = arr(ho?.cols, 24).map((c) => num(c, 1, 0.1, 20))
   const kind = kindOf(str(o.kind))
-  return {
+  const d: Device = {
     id: id(o.id), kind: kind.key, name: str(o.name, kind.name), model: str(o.model), u: half(o.u, 1, 0.5, 60),
     fullDepth: bool(o.fullDepth, true), depth: num(o.depth, kind.depth, 5, 1500), offWidth: num(o.offWidth, 220, 30, 1200),
     color: color(o.color, '#2b3136'), textColor: color(o.textColor, '#f4f5f3'),
@@ -75,6 +75,8 @@ export function readDevice(v: unknown): Device {
     }),
     notes: str(o.notes, '', 20000),
   }
+  numberJacks(d)
+  return d
 }
 
 export function readProject(v: unknown): Project {

@@ -183,6 +183,48 @@ export function checkCable(a: Port, b: Port): Finding[] {
   return out
 }
 
+/* ---------- patch panels ---------- */
+
+export interface Jack { n: number; front?: Port; rear?: Port }
+/** The jacks of a patch panel, each with its front and rear port. */
+export function jacks(d: Device): Jack[] {
+  if (d.kind !== 'patch') return []
+  const all = new Map<number, Jack>()
+  for (const q of d.ports) if ((q.face === 'front' || q.face === 'rear') && q.jack) all.set(q.jack, { ...(all.get(q.jack) ?? { n: q.jack }), [q.face]: q })
+  return [...all.values()].sort((a, b) => a.n - b.n)
+}
+
+/** Every port at the far end of a port's cables. */
+export const pluggedInto = (p: Project, idx: Map<string, PortRef>, id: string): PortRef[] =>
+  p.cables.flatMap((c) => { const r = c.a === id ? idx.get(c.b) : c.b === id ? idx.get(c.a) : undefined; return r ? [r] : [] })
+
+export const portName = (r: PortRef) => `${r.device.name}: ${r.port.name}`
+
+/** What the other side of a patch panel port leads to, followed through further panels. null if it has no other side. */
+export function otherSide(p: Project, idx: Map<string, PortRef>, id: string): { port: Port; to: string; ports: Set<string> } | null {
+  const mate = (r: PortRef) => { const j = jacks(r.device).find((x) => x.front?.id === r.port.id || x.rear?.id === r.port.id); return j && (j.front?.id === r.port.id ? j.rear : j.front) }
+  const start = idx.get(id)
+  const port = start && mate(start)
+  if (!port) return null
+  const seen = new Set([id, port.id])
+  const follow = (from: string): string => pluggedInto(p, idx, from).map((r) => {
+    if (seen.has(r.port.id)) return portName(r)
+    seen.add(r.port.id)
+    const next = mate(r)
+    if (!next || seen.has(next.id)) return portName(r)
+    seen.add(next.id)
+    const on = follow(next.id)
+    return on ? `${portName(r)}, then ${on}` : portName(r)
+  }).join(' and ')
+  const to = follow(port.id)
+  return { port, to, ports: seen }
+}
+/** The same as a sentence, or '' when the port has no other side. */
+export function otherSideText(p: Project, idx: Map<string, PortRef>, id: string): string {
+  const o = otherSide(p, idx, id)
+  return !o ? '' : o.to ? `Other side (${o.port.name}) goes to ${o.to}` : `Other side (${o.port.name}) has nothing plugged in`
+}
+
 /** Why these two ports cannot be joined, or ''. */
 export function connectProblem(p: Project, a: string, b: string, ignore?: string): string {
   const idx = portIndex(p)
