@@ -35,6 +35,7 @@ export function exampleProject(): Project {
   const node = (n: number, u: number) => put(compute.id, u, 'computer', { name: `node-${n}`, model: 'Ryzen 9 build', finish: 'mesh', specs: { cpu: 'Ryzen 9 5950X', ram: '128 GB ECC', storage: '2 x 2 TB NVMe', os: 'Proxmox VE', psu: '650 W Gold' }, power: { idle: 65, max: 290, capacity: 0 } }, (d) => {
     d.ports.push(...makePorts({ n: 2, type: 'sfpplus', speed: '10 Gb', face: 'rear', name: '10G' }), ...makePorts({ n: 1, type: 'sasext', speed: '12 Gb SAS', face: 'rear', name: 'HBA' })); retidy(d)
   })
+  const brush = put(compute.id, 11, 'brush', { name: 'Brush panel' })
   const n1 = node(1, 9), n2 = node(2, 7)
   const ups = put(compute.id, 1, 'ups', { name: 'UPS', model: '1500 VA line-interactive', power: { idle: 15, max: 25, capacity: 900 } })
   const pdu1 = put(compute.id, 4, 'pdu', { name: 'PDU A', model: '8 x C13' }, (d) => { d.place.face = 'rear' })
@@ -54,14 +55,14 @@ export function exampleProject(): Project {
 
   const link = (x: Device, xn: string, y: Device, yn: string, over = {}) => {
     const pa = x.ports.find((q) => q.name === xn)!, pb = y.ports.find((q) => q.name === yn)!
-    p.cables.push({ id: uid(), a: pa.id, b: pb.id, length: '', label: '', notes: '', ...cableDefaults(portIndex(p).get(pa.id)!.port, pb), ...over })
+    p.cables.push({ id: uid(), a: pa.id, b: pb.id, length: '', label: '', notes: '', via: [], ...cableDefaults(portIndex(p).get(pa.id)!.port, pb), ...over })
   }
   link(modem, 'LAN', router, 'WAN', { color: '#f2b705', label: 'WAN', length: '5 m' })
   link(router, 'LAN 1', sw, 'Port 1', { length: '0.3 m' })
   pis.forEach((pi, i) => link(pi, 'LAN', sw, `Port ${5 + i}`, { color: '#2e9e4f', length: '0.3 m' }))
   link(patch, 'Front 1', sw, 'Port 9', { length: '0.2 m' })
   link(patch, 'Front 2', sw, 'Port 10', { length: '0.2 m' })
-  link(n1, '10G 1', sw, 'SFP+ 1', { length: '2 m' }); link(n2, '10G 1', sw, 'SFP+ 2', { length: '2 m' })
+  link(n1, '10G 1', sw, 'SFP+ 1', { length: '2 m', via: [brush.id] }); link(n2, '10G 1', sw, 'SFP+ 2', { length: '2 m', via: [brush.id] })
   link(n1, 'HBA', a, 'SAS 1', { length: '3 m', label: 'tank' }); link(n2, 'HBA', b, 'SAS 1', { length: '3 m', label: 'backup' })
   link(wall, 'Outlet 1', ups, 'Mains in'); link(wall, 'Outlet 2', pdu2, 'Mains in')
   link(ups, 'Outlet 1', pdu1, 'Mains in')

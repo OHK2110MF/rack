@@ -12,7 +12,7 @@ type Tab = 'details' | 'ports' | 'drives' | 'slots' | 'power' | 'look'
 const ENDS = [['front', 'Front'], ['rear', 'Rear']] as const
 const SIDES = [...ENDS, ['left', 'Left'], ['right', 'Right']] as const
 const TYPE_OPTIONS = PORT_TYPES.map((t) => [t.key, t.name] as const)
-const DECOR: [DecorType, string][] = [['led', 'LED'], ['button', 'Button'], ['screen', 'Screen'], ['vent', 'Vent'], ['fan', 'Fan'], ['handle', 'Handle'], ['text', 'Text'], ['block', 'Block']]
+const DECOR: [DecorType, string][] = [['led', 'LED'], ['button', 'Button'], ['screen', 'Screen'], ['vent', 'Vent'], ['fan', 'Fan'], ['handle', 'Handle'], ['brush', 'Cable brush'], ['text', 'Text'], ['block', 'Block']]
 
 export function duplicateDevice(p: Project, id: string): string {
   const b = copyBundle(bundleOf(p, id))

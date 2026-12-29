@@ -3,7 +3,7 @@ import { copyBundle, makeDevice, makePorts, makeProject, makeWireless } from '..
 import { KINDS, portSize } from '../src/model/catalog'
 import { bundleOf, childrenOf, firstFree, fits, placeProblem, rackOf, removeDevice, resizeHolder, settles, snapUnit, tallest, typeName, usedUnits } from '../src/model/rules'
 import { exampleProject } from '../src/model/example'
-import { airPath, faceSize, layout, resize } from '../src/model/layout'
+import { airPath, cableRun, faceSize, layout, resize } from '../src/model/layout'
 import { readProject } from '../src/model/normalize'
 import type { Device, Project } from '../src/model/types'
 
@@ -112,6 +112,41 @@ describe('half units', () => {
     const xs = d.ports.map((q) => [q.x, q.y])
     resize(p, d.id, { u: 2 })
     expect(d.ports.map((q) => [q.x, q.y])).toEqual(xs)
+  })
+})
+
+describe('brush panels', () => {
+  const setup = () => {
+    const p = exampleProject()
+    const cable = p.cables.find((c) => c.via.length)!
+    return { p, cable, brush: p.devices[cable.via[0]] }
+  }
+  it('take a cable in at the front and out at the rear', () => {
+    const { p, cable, brush } = setup()
+    const l = layout(p, 'both')
+    const run = cableRun(p, l, cable, 'tidy', 0)!
+    expect(run.holes.map((h) => l.columns[h.column].side).sort()).toEqual(['front', 'rear'])
+    expect(run.ends).toHaveLength(2)
+    expect(run.d.match(/M/g)).toHaveLength(2)
+    for (const h of run.holes) { const f = l.faces.find((x) => x.device === brush && x.column === h.column)!; expect(h.x > f.x && h.x < f.x + f.w && h.y > f.y && h.y < f.y + f.h).toBe(true) }
+  })
+  it('end the cable at the brush when only one side is shown', () => {
+    const { p, cable } = setup()
+    for (const v of ['front', 'rear'] as const) { const run = cableRun(p, layout(p, v), cable, 'tidy', 0)!; expect(run.ends).toHaveLength(1); expect(run.ends[0].hidden).toBe(false); expect(run.holes).toHaveLength(1) }
+    for (const v of ['left', 'right', 'all'] as const) expect(cableRun(p, layout(p, v), cable, 'loose', 0)!.d).not.toContain('NaN')
+  })
+  it('can be chained, are kept when saved, and leave the cable plugged in when deleted', () => {
+    const { p, cable, brush } = setup()
+    const two = makeDevice('brush', { place: { at: 'rack', rackId: p.racks[1].id, u: 5, face: 'front' } }); p.devices[two.id] = two
+    cable.via.push(two.id)
+    expect(cableRun(p, layout(p, 'both'), cable, 'tidy', 0)!.holes).toHaveLength(4)
+    const back = readProject(JSON.parse(JSON.stringify(p)))
+    const same = back.cables.find((c) => c.id === cable.id)!
+    expect(same.via).toEqual([brush.id, two.id])
+    removeDevice(back, brush.id)
+    expect(back.cables).toHaveLength(p.cables.length)
+    expect(same.via).toEqual([two.id])
+    expect(readProject(JSON.parse(JSON.stringify(p, (k, v) => (k === 'via' ? undefined : v)))).cables.every((c) => !c.via.length)).toBe(true)
   })
 })
 

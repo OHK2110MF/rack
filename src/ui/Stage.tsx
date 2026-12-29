@@ -1,7 +1,7 @@
 import { useMemo, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
 import { portSize, U } from '../model/catalog'
-import { airPath, airSpots, cablePath, FRAME, unitLabel, type Column, type FaceBox, type Layout, type Routing } from '../model/layout'
-import { portIndex, typeName, watts, ownPower } from '../model/rules'
+import { airPath, airSpots, brushSpots, cableRun, FRAME, unitLabel, type Column, type FaceBox, type Layout, type Routing } from '../model/layout'
+import { passes, portIndex, typeName, watts, ownPower } from '../model/rules'
 import type { Device, Project } from '../model/types'
 import { Face } from './Face'
 
@@ -26,6 +26,9 @@ export interface StageProps {
   pending?: string | null
   /** Ports that would raise a warning with the pending one. */
   poor?: Set<string>
+  /** While a cable is being run: brush panels are clickable, and `via` holds those chosen. */
+  onPass?: (id: string) => void
+  via?: string[]
   /** Wireless mode: gear is clickable. */
   onGear?: (id: string) => void
   pendingGear?: string | null
@@ -56,7 +59,8 @@ export function Stage(s: StageProps) {
     const w = ownPower(p, d)
     setTip({ x: e.clientX, y: e.clientY, title: d.name, lines: [d.model, ...['cpu', 'ram', 'storage', 'managed', 'cooling'].map((k) => d.specs[k]), w.max ? `${watts(w.idle)} idle, ${watts(w.max)} max` : ''].filter(Boolean) })
   }
-  const spotP = s.pending ? l.spots.get(s.pending) : s.pendingGear ? airSpots(p, l, s.pendingGear)[0] : null
+  const lastPass = s.via?.length ? s.via[s.via.length - 1] : ''
+  const spotP = lastPass ? brushSpots(p, l, lastPass, 0)[0] : s.pending ? l.spots.get(s.pending) : s.pendingGear ? airSpots(p, l, s.pendingGear)[0] : null
 
   return (
     <>
@@ -101,13 +105,14 @@ export function Stage(s: StageProps) {
         {s.cables && (
           <g className={`cables${s.onCable && !s.onGear ? '' : ' passive'}${s.onGear ? ' faint' : ''}`}>
             {p.cables.map((c, i) => {
-              const a = l.spots.get(c.a), b = l.spots.get(c.b)
-              if (!a || !b) return null
-              const d = cablePath(l, a, b, s.routing, i)
+              const run = cableRun(p, l, c, s.routing, i)
+              if (!run) return null
+              const { d } = run
               return (
                 <g key={c.id} className={tone(c)} onClick={() => s.onCable?.(c.id)}>
                   <path d={d} className="casing" /><path d={d} stroke={c.color} className="wire" /><path d={d} className="hit" />
-                  {[a, b].map((q, n) => q.hidden && <circle key={n} cx={q.x} cy={q.y} r={3.5} fill="var(--panel)" stroke={c.color} strokeWidth={2} />)}
+                  {run.holes.map((q, n) => <ellipse key={`h${n}`} cx={q.x} cy={q.y} rx={4.5} ry={3.5} fill="#060708" stroke={c.color} strokeWidth={1.6} />)}
+                  {run.ends.map((q, n) => q.hidden && <circle key={n} cx={q.x} cy={q.y} r={3.5} fill="var(--panel)" stroke={c.color} strokeWidth={2} />)}
                 </g>
               )
             })}
@@ -128,6 +133,8 @@ export function Stage(s: StageProps) {
             })}
           </g>
         )}
+
+        {s.onPass && l.faces.map((f) => passes(f.device) && <rect key={f.key} className={`pass-hit${s.via?.includes(f.device.id) ? ' on' : ''}`} data-pass={f.device.name} x={f.x + 1} y={f.y + 1} width={f.w - 2} height={f.h - 2} rx={2} onClick={() => s.onPass!(f.device.id)} />)}
 
         {s.onPort && l.faces.flatMap((f) => f.device.ports.map((q) => {
           if (q.face !== f.side) return null

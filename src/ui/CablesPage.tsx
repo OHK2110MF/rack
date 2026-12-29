@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { CABLE_TYPES, WIRELESS_TYPES } from '../model/catalog'
-import { layout, type Routing } from '../model/layout'
+import { layout, unitLabel, type Routing } from '../model/layout'
 import { makeWireless, uid } from '../model/make'
-import { cableDefaults, checkCable, connectProblem, linkProblem, list, portIndex, rackOf, typeName, type PortRef } from '../model/rules'
+import { cableDefaults, checkCable, connectProblem, linkProblem, list, passes, viaOf, portIndex, rackOf, typeName, type PortRef } from '../model/rules'
 import type { Cable, Project, View, Device, Wireless } from '../model/types'
 import { store } from '../store'
 import { Color, Seg, Text, VIEWS } from './fields'
@@ -13,6 +13,7 @@ import { useZoom } from './useZoom'
 export function CablesPage({ project: p, routing, setRouting }: { project: Project; routing: Routing; setRouting: (r: Routing) => void }) {
   const [view, setView] = useState<View>(() => (list(p).some((d) => d.ports.some((q) => q.face === 'left' || q.face === 'right')) ? 'all' : 'both'))
   const [pending, setPending] = useState<string | null>(null)
+  const [via, setVia] = useState<string[]>([])
   const [mode, setMode] = useState<'cable' | 'air'>('cable')
   const [gear, setGear] = useState<string | null>(null)
   const [sel, setSel] = useState('')
@@ -31,17 +32,20 @@ export function CablesPage({ project: p, routing, setRouting }: { project: Proje
     return () => window.removeEventListener('keydown', esc)
   }, [])
 
-  const connect = (a: string, b: string): string => {
+  useEffect(() => { if (!pending) setVia([]) }, [pending])
+  const brushes = list(p).filter(passes)
+
+  const connect = (a: string, b: string, through: string[] = []): string => {
     const why = connectProblem(p, a, b)
     if (why) return why
-    const c: Cable = { id: uid(), a, b, length: '', label: '', notes: '', ...cableDefaults(idx.get(a)!.port, idx.get(b)!.port) }
+    const c: Cable = { id: uid(), a, b, length: '', label: '', notes: '', via: through, ...cableDefaults(idx.get(a)!.port, idx.get(b)!.port) }
     store.update((q) => { q.cables.push(c) })
     setPending(null); setSel(c.id); setQuery(''); setOnlyBad(false); setAdding(false)
     return ''
   }
   const onPort = (id: string) => {
     if (pending === id) return setPending(null)
-    if (pending) { const why = connect(pending, id); if (why) store.toast(why); return }
+    if (pending) { const why = connect(pending, id, via); if (why) store.toast(why); return }
     const used = p.cables.find((c) => c.a === id || c.b === id)
     if (used && !idx.get(id)!.port.multi) return setSel(used.id)
     setSel(''); setPending(id)
@@ -70,7 +74,7 @@ export function CablesPage({ project: p, routing, setRouting }: { project: Proje
   })
   const bad = rows.filter((r) => r.found.some((f) => f.level === 'warn')).length
   const q = query.trim().toLowerCase()
-  const shown = rows.filter((r) => (!onlyBad || r.found.some((f) => f.level === 'warn')) && (!q || [r.c.label, r.c.type, r.c.length, r.c.notes, r.a.device.name, r.a.port.name, r.b.device.name, r.b.port.name].join(' ').toLowerCase().includes(q)))
+  const shown = rows.filter((r) => (!onlyBad || r.found.some((f) => f.level === 'warn')) && (!q || [r.c.label, r.c.type, r.c.length, r.c.notes, ...viaOf(p, r.c).map((id) => p.devices[id].name), r.a.device.name, r.a.port.name, r.b.device.name, r.b.port.name].join(' ').toLowerCase().includes(q)))
   const airs = p.wireless.filter((c) => !onlyBad && (!q || [c.type, c.network, c.speed, c.notes, p.devices[c.a].name, p.devices[c.b].name, 'wireless'].join(' ').toLowerCase().includes(q)))
   const say = (r: PortRef) => `${r.device.name}: ${r.port.name}`
 
@@ -83,9 +87,9 @@ export function CablesPage({ project: p, routing, setRouting }: { project: Proje
           <Seg label="Cable style" value={routing} onChange={setRouting} options={[['tidy', 'Tidy'], ['loose', 'Loose']]} />
           <ZoomButtons z={z} />
         </div>
-        <p className="guide" role="status">{mode === 'air' ? (first ? <>From <strong>{first.name}</strong>. Now click the gear it connects to. <button type="button" className="quiet" onClick={() => setGear(null)}>Cancel</button></> : 'Click a piece of gear, then the gear it connects to wirelessly.') : from ? <>From <strong>{say(from)}</strong>. Now click the port at the other end. <button type="button" className="quiet" onClick={() => setPending(null)}>Cancel</button></> : 'Click a port, then the port it goes to.'}</p>
+        <p className="guide" role="status">{mode === 'air' ? (first ? <>From <strong>{first.name}</strong>. Now click the gear it connects to. <button type="button" className="quiet" onClick={() => setGear(null)}>Cancel</button></> : 'Click a piece of gear, then the gear it connects to wirelessly.') : from ? <>From <strong>{say(from)}</strong>{via.map((id) => <span key={id}>, through <strong>{p.devices[id]?.name}</strong></span>)}. Now click the port at the other end{brushes.length > via.length ? ', or a brush panel to go through' : ''}. <button type="button" className="quiet" onClick={() => setPending(null)}>Cancel</button></> : 'Click a port, then the port it goes to.'}</p>
         <div className="canvas" ref={z.box}>
-          <Stage project={p} layout={l} zoom={z.zoom} cables routing={routing} onPort={mode === 'cable' ? onPort : undefined} onGear={mode === 'air' ? onGear : undefined} pendingGear={first ? gear : null} pending={pending} poor={poor} selectedCable={sel} onCable={(id) => { if (!pending && !gear) setSel(id === sel ? '' : id) }} onEmpty={() => setSel('')} />
+          <Stage project={p} layout={l} zoom={z.zoom} cables routing={routing} onPort={mode === 'cable' ? onPort : undefined} onGear={mode === 'air' ? onGear : undefined} pendingGear={first ? gear : null} pending={pending} via={via} onPass={pending ? (id) => setVia((v) => (v.includes(id) ? v.filter((x) => x !== id) : [...v, id])) : undefined} poor={poor} selectedCable={sel} onCable={(id) => { if (!pending && !gear) setSel(id === sel ? '' : id) }} onEmpty={() => setSel('')} />
         </div>
       </section>
       <aside className="drawer cable-list" aria-label="Connections">
@@ -102,7 +106,7 @@ export function CablesPage({ project: p, routing, setRouting }: { project: Proje
               <li key={c.id} ref={(el) => { if (el) ends.current.set(c.id, el); else ends.current.delete(c.id) }} className={sel === c.id ? 'open' : ''}>
                 <button type="button" className="cable-row" aria-expanded={sel === c.id} onClick={() => setSel(sel === c.id ? '' : c.id)}>
                   <i style={{ background: c.color }} />
-                  <span><strong>{say(a)}</strong><br /><strong>{say(b)}</strong><br /><span className="muted">{[c.label, c.type, c.length].filter(Boolean).join(', ')}{warn && <em> Warning</em>}</span></span>
+                  <span><strong>{say(a)}</strong><br /><strong>{say(b)}</strong><br /><span className="muted">{[c.label, c.type, c.length, ...viaOf(p, c).map((id) => `through ${p.devices[id].name}`)].filter(Boolean).join(', ')}{warn && <em> Warning</em>}</span></span>
                 </button>
                 {sel === c.id && <CableForm p={p} c={c} found={found.map((f) => f)} />}
               </li>
@@ -145,6 +149,7 @@ function CableForm({ p, c, found }: { p: Project; c: Cable; found: { level: stri
       </div>
       <PortPicker p={p} label="One end" value={c.a} onChange={move('a')} ignore={c.id} />
       <PortPicker p={p} label="Other end" value={c.b} onChange={move('b')} ignore={c.id} />
+      <Through p={p} c={c} edit={edit} />
       {problem && <p className="problem" role="alert">{problem}</p>}
       <button type="button" className="danger" onClick={() => { store.update((q) => { q.cables = q.cables.filter((x) => x.id !== c.id) }); store.toast('Unplugged the cable.', { undo: true }) }}>Unplug cable</button>
     </div>
@@ -198,6 +203,19 @@ function GearOptions({ p, gear }: { p: Project; gear: Device[] }) {
 
 function GearPicker({ p, label, value, onChange }: { p: Project; label: string; value: string; onChange: (id: string) => void }) {
   return <label className="field"><span>{label}</span><select value={value} onChange={(e) => onChange(e.target.value)}><GearOptions p={p} gear={list(p)} /></select></label>
+}
+
+/** The brush panels a cable goes through, in order. */
+function Through({ p, c, edit }: { p: Project; c: Cable; edit: (fn: (c: Cable) => void) => void }) {
+  const via = viaOf(p, c)
+  const rest = list(p).filter((d) => passes(d) && !via.includes(d.id))
+  if (!via.length && !rest.length) return null
+  return (
+    <div className="field"><span>Goes through</span>
+      {via.map((id) => <div key={id} className="row through"><strong>{p.devices[id].name}</strong><button type="button" className="quiet" aria-label={`Stop going through ${p.devices[id].name}`} onClick={() => edit((t) => { t.via = t.via.filter((x) => x !== id) })}>Remove</button></div>)}
+      {rest.length > 0 && <select aria-label="Add a brush panel to go through" value="" onChange={(e) => { const id = e.target.value; if (id) edit((t) => { t.via = [...viaOf(p, t), id] }) }}><option value="">{via.length ? 'Add another brush panel' : 'Choose a brush panel'}</option>{rest.map((d) => { const rack = p.racks.find((r) => r.id === rackOf(p, d)); return <option key={d.id} value={d.id}>{d.name}{rack ? ` (${rack.name}${d.place.at === 'rack' ? `, unit ${unitLabel(rack, Math.floor(d.place.u))}` : ''})` : ''}</option> })}</select>}
+    </div>
+  )
 }
 
 function NewCable({ p, connect }: { p: Project; connect: (a: string, b: string) => string }) {

@@ -77,10 +77,15 @@ export function firstFree(p: Project, d: Device, preferRack?: string): Place | n
 
 export const bundleOf = (p: Project, id: string): Bundle => ({ root: p.devices[id], children: childrenOf(p, id) })
 
+/** Cables can go through anything with a brush strip on it. */
+export const passes = (d?: Device) => !!d?.decor.some((x) => x.type === 'brush')
+export const viaOf = (p: Project, c: Cable) => c.via.filter((id) => passes(p.devices[id]))
+
 /** Drop cables whose ports are gone, and wireless links whose gear is gone. */
 export function pruneCables(p: Project) {
   const ports = new Set(list(p).flatMap((d) => d.ports.map((x) => x.id)))
   p.cables = p.cables.filter((c) => ports.has(c.a) && ports.has(c.b))
+  for (const c of p.cables) if (c.via.some((id) => !p.devices[id])) c.via = c.via.filter((id) => p.devices[id])
   p.wireless = p.wireless.filter((w) => p.devices[w.a] && p.devices[w.b] && w.a !== w.b)
 }
 

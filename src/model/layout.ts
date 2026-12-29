@@ -1,7 +1,7 @@
 import { RACK_19, U } from './catalog'
-import { childrenOf, list, rackOf } from './rules'
+import { childrenOf, list, rackOf, viaOf } from './rules'
 import { crowded, tidyPorts } from './make'
-import type { Device, End, Holder, Project, Rack, Side, View } from './types'
+import type { Cable, Device, End, Holder, Project, Rack, Side, View } from './types'
 
 /** All stage geometry, in millimetres. Racks stand on a shared floor. */
 export const FRAME = 18
@@ -278,11 +278,16 @@ export function airPath(p: Project, l: Layout, a: string, b: string, n: number):
 export type Routing = 'tidy' | 'loose'
 
 /** SVG path between two ports. "tidy" runs down the side channels; "loose" hangs. */
-export function cablePath(l: Layout, a: Spot, b: Spot, style: Routing, n: number): string {
+export function cablePath(l: Layout, a: Spot, b: Spot, style: Routing, n: number, direct = false): string {
   if (style === 'loose') {
     const dist = Math.hypot(a.x - b.x, a.y - b.y)
     const sag = 25 + dist * 0.22
     return `M${r(a.x)} ${r(a.y)}C${r(a.x)} ${r(a.y + sag)} ${r(b.x)} ${r(b.y + sag)} ${r(b.x)} ${r(b.y)}`
+  }
+  if (direct && a.column === b.column) {
+    // Into the panel right above or below: no trip to the side.
+    const level = Math.abs(a.bottom - b.top) < 8 ? a.bottom : Math.abs(a.top - b.bottom) < 8 ? a.top : null
+    if (level !== null) return rounded([[a.x, a.y], [a.x, level], [b.x, level], [b.x, b.y]], 6)
   }
   if (a.column > b.column) [a, b] = [b, a]
   const lane = FRAME + 8 + (n % 12) * 6
@@ -307,6 +312,44 @@ export function cablePath(l: Layout, a: Spot, b: Spot, style: Routing, n: number
   }
   pts.push([b.x, b.y])
   return rounded(pts, 9)
+}
+
+/** Where cable n meets a device's brush strip, on each drawing of that device. `to` pulls it toward the next stop. */
+export function brushSpots(p: Project, l: Layout, id: string, n: number, to?: Spot): Spot[] {
+  return l.faces.filter((f) => f.device.id === id).map((f) => {
+    const strip = p.devices[id].decor.find((x) => x.type === 'brush' && x.face === f.side) ?? { x: 0.1, y: 0.25, w: 0.8, h: 0.5 }
+    const lo = f.x + strip.x * f.w + 6, hi = Math.max(lo, f.x + (strip.x + strip.w) * f.w - 6)
+    const x = to?.column === f.column ? Math.min(hi, Math.max(lo, to.x)) : lo + (hi - lo) * ((n * 0.618 + 0.3) % 1)
+    return { x, y: f.y + (strip.y + strip.h * (0.5 + ((n % 3) - 1) * 0.15)) * f.h, column: f.column, top: f.y, bottom: f.y + f.h, hidden: false }
+  })
+}
+
+export interface Run { d: string; ends: Spot[]; holes: Spot[] }
+/** The whole drawn route of a cable, broken where it goes through a brush panel and comes out on the other side. */
+export function cableRun(p: Project, l: Layout, c: Cable, style: Routing, n: number): Run | null {
+  const a = l.spots.get(c.a), b = l.spots.get(c.b)
+  if (!a || !b) return null
+  const via = viaOf(p, c).filter((id) => l.faces.some((f) => f.device.id === id))
+  const columnsOf = (id: string) => l.faces.filter((f) => f.device.id === id).map((f) => f.column)
+  const at = (id: string, column: number, to?: Spot) => brushSpots(p, l, id, n, to).find((s) => s.column === column)!
+  const nearest = (cols: number[], cost: (c: number) => number) => cols.reduce((m, x) => (cost(x) < cost(m) ? x : m))
+  const legs: { from: Spot; to: Spot; skip: boolean }[] = []
+  let cur = a
+  via.forEach((id, i) => {
+    const cols = columnsOf(id)
+    const into = nearest(cols, (x) => Math.abs(x - cur.column))
+    const next = i + 1 < via.length ? columnsOf(via[i + 1]) : [b.column]
+    // Coming out on the other side is the point of the panel, so prefer that when it costs nothing.
+    const out = nearest(cols, (x) => Math.min(...next.map((y) => Math.abs(x - y))) + (x === into ? 0.5 : 0))
+    // With only one side in view, an end you cannot see is behind the panel: stop at the brush.
+    legs.push({ from: cur, to: at(id, into, cur), skip: i === 0 && a.hidden && into === out })
+    cur = at(id, out, i + 1 === via.length ? b : undefined)
+    if (i + 1 === via.length) legs.push({ from: cur, to: b, skip: b.hidden && into === out })
+  })
+  if (!legs.length) return { d: cablePath(l, a, b, style, n), ends: [a, b], holes: [] }
+  const drawn = legs.some((g) => !g.skip) ? legs.filter((g) => !g.skip) : legs
+  const all = drawn.flatMap((g) => [g.from, g.to])
+  return { d: drawn.map((g) => cablePath(l, g.from, g.to, style, n, true)).join(''), ends: all.filter((s) => s === a || s === b), holes: all.filter((s) => s !== a && s !== b) }
 }
 
 const r = (n: number) => Math.round(n * 10) / 10

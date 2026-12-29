@@ -26,7 +26,7 @@ const region = (v: unknown): Region => {
   return { x: num(o.x, 0.05, 0, 1 - w), y: num(o.y, 0.05, 0, 1 - h), w, h }
 }
 const strings = (v: unknown) => Object.fromEntries(Object.entries(obj(v)).filter(([k]) => okId(k)).map(([k, x]) => [k, str(x)]))
-const DECOR: DecorType[] = ['led', 'button', 'screen', 'vent', 'fan', 'text', 'handle', 'block']
+const DECOR: DecorType[] = ['led', 'button', 'screen', 'vent', 'fan', 'text', 'handle', 'brush', 'block']
 
 function place(v: unknown): Place {
   const o = obj(v)
@@ -87,7 +87,7 @@ export function readProject(v: unknown): Project {
   const st = obj(o.settings)
   const p: Project = {
     version: 1, id: id(o.id), name: str(o.name, 'Imported project') || 'Imported project', racks, devices: {},
-    cables: arr(o.cables).map((x) => { const c = obj(x); return { id: id(c.id), a: str(c.a), b: str(c.b), type: str(c.type), color: color(c.color, '#9aa3ad'), length: str(c.length), label: str(c.label), notes: str(c.notes) } }),
+    cables: arr(o.cables).map((x) => { const c = obj(x); return { id: id(c.id), a: str(c.a), b: str(c.b), type: str(c.type), color: color(c.color, '#9aa3ad'), length: str(c.length), label: str(c.label), notes: str(c.notes), via: [...new Set(arr(c.via, 20).map((v) => str(v)))] } }),
     wireless: arr(o.wireless).map((x) => { const c = obj(x); return { id: id(c.id), a: str(c.a), b: str(c.b), type: str(c.type), network: str(c.network), speed: str(c.speed), color: color(c.color, '#8b5cf6'), notes: str(c.notes) } }),
     settings: { currency: str(st.currency, '$', 8), rate: num(st.rate, 0.15, 0, 1e5), load: num(st.load, 30, 0, 100) },
   }

@@ -49,7 +49,7 @@ export interface DriveBays { region: Region; face: End; rows: number; cols: numb
 
 export interface Holder { region: Region; rows: number; cols: number[]; frame: string }
 
-export type DecorType = 'led' | 'button' | 'screen' | 'vent' | 'fan' | 'text' | 'handle' | 'block'
+export type DecorType = 'led' | 'button' | 'screen' | 'vent' | 'fan' | 'text' | 'handle' | 'brush' | 'block'
 export interface Decor extends Region { id: string; type: DecorType; face: Side; color: string; text: string }
 
 export interface Field { id: string; label: string; value: string }
@@ -102,6 +102,8 @@ export interface Cable {
   length: string
   label: string
   notes: string
+  /** Gear with a brush strip that the cable passes through, in order from a to b. */
+  via: string[]
 }
 
 /** A wireless connection. Its ends are gear, not ports. */

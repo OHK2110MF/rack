@@ -18,8 +18,8 @@ export const makeDrive = (over: Partial<Drive> = {}): Drive =>
   ({ filled: false, label: '', model: '', tb: 0, media: 'HDD', iface: 'SATA', serial: '', pool: '', color: '', watts: 0, ...over })
 
 export const makeDecor = (type: DecorType, face: Side): Decor => {
-  const size: Record<DecorType, [number, number]> = { led: [0.01, 0.1], button: [0.02, 0.22], screen: [0.12, 0.5], vent: [0.2, 0.5], fan: [0.085, 0.85], text: [0.1, 0.25], handle: [0.02, 0.8], block: [0.1, 0.5] }
-  const color: Record<DecorType, string> = { led: '#4ade80', button: '#9aa3ad', screen: '#7dd3fc', vent: '#000000', fan: '#000000', text: '#ffffff', handle: '#9aa3ad', block: '#4b5563' }
+  const size: Record<DecorType, [number, number]> = { led: [0.01, 0.1], button: [0.02, 0.22], screen: [0.12, 0.5], vent: [0.2, 0.5], fan: [0.085, 0.85], text: [0.1, 0.25], handle: [0.02, 0.8], brush: [0.5, 0.5], block: [0.1, 0.5] }
+  const color: Record<DecorType, string> = { led: '#4ade80', button: '#9aa3ad', screen: '#7dd3fc', vent: '#000000', fan: '#000000', text: '#ffffff', handle: '#9aa3ad', brush: '#59636a', block: '#4b5563' }
   const [w, h] = size[type]
   return { id: uid(), type, face, x: 0.45, y: 0.5 - h / 2, w, h, color: color[type], text: type === 'text' ? 'Text' : '' }
 }
@@ -138,6 +138,10 @@ export function makeDevice(kind: string, over: Partial<Device> = {}): Device {
     case 'outlet':
       d.u = 2; d.color = '#e6e8e4'; d.textColor = '#22262b'; d.offWidth = 130; d.label = { show: true, model: true, x: 0.06, y: 0.18, size: 11 }
       add({ n: 2, type: 'mainsout', name: 'Outlet' })
+      break
+    case 'brush':
+      d.fullDepth = false; d.label.show = false; d.color = '#1d2124'
+      d.decor = (['front', 'rear'] as const).map((face) => ({ ...makeDecor('brush', face), x: 0.07, y: 0.25, w: 0.86, h: 0.5 }))
       break
     case 'blank':
       d.fullDepth = false; d.label.show = false; d.color = '#1d2124'

@@ -95,7 +95,8 @@ export const KINDS: Kind[] = [
   { key: 'ups', depth: 450, name: 'UPS', hint: 'Battery backup', supply: true, specs: [s('va', 'VA rating'), s('battery', 'Battery'), s('runtime', 'Runtime')] },
   { key: 'pdu', depth: 60, name: 'PDU', hint: 'Outlet strip, switched or metered', supply: true, specs: [s('type', 'Type', ['Basic', 'Metered', 'Switched']), s('input', 'Input')] },
   { key: 'outlet', depth: 40, name: 'Wall outlet', hint: 'Power or network, off the rack', supply: true, specs: [s('circuit', 'Circuit / breaker')] },
-  { key: 'blank', depth: 20, name: 'Blank panel', hint: 'Filler or cable manager', specs: [] },
+  { key: 'brush', depth: 20, name: 'Brush panel', hint: 'Pass cables front to rear', specs: [] },
+  { key: 'blank', depth: 20, name: 'Blank panel', hint: 'Filler panel', specs: [] },
   { key: 'custom', depth: 300, name: 'Custom', hint: 'Start empty, build anything', specs: [] },
 ]
 const kinds = new Map(KINDS.map((k) => [k.key, k]))

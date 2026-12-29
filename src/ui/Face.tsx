@@ -84,6 +84,12 @@ function DecorArt({ d, w, h }: { d: Decor; w: number; h: number }) {
     case 'vent': return <>{Array.from({ length: Math.min(80, Math.max(1, Math.floor(W / 4))) }, (_, i) => <rect key={i} x={i * 4 + 0.8} width={2} height={H} rx={1} fill={d.color} fillOpacity={0.55} />)}</>
     case 'fan': return <g transform={`translate(${W / 2} ${H / 2})`}><circle r={m / 2} fill={d.color} fillOpacity={0.55} stroke="#9aa3ad" strokeWidth={0.6} />{[0.36, 0.24, 0.12].map((k) => <circle key={k} r={m * k} fill="none" stroke="#9aa3ad" strokeOpacity={0.6} strokeWidth={0.7} />)}<path d={`M${-m / 2} 0H${m / 2}M0 ${-m / 2}V${m / 2}`} stroke="#9aa3ad" strokeOpacity={0.6} strokeWidth={0.7} /></g>
     case 'text': return <text x={0} y={H / 2} fontSize={H} fill={d.color} dominantBaseline="central">{d.text}</text>
+    case 'brush': {
+      // Two rows of bristles that meet in the middle.
+      let hair = ''
+      for (let x = 2; x < W - 1.5; x += 1.6) hair += `M${x.toFixed(1)} 1.5V${(H / 2 - 0.3).toFixed(1)}M${(x + 0.8).toFixed(1)} ${(H - 1.5).toFixed(1)}V${(H / 2 + 0.3).toFixed(1)}`
+      return <><rect width={W} height={H} rx={2} fill="#060708" stroke="#fff" strokeOpacity={0.25} strokeWidth={0.7} /><path d={hair} stroke={d.color} strokeWidth={0.9} fill="none" /></>
+    }
     case 'handle': return <rect width={W} height={H} rx={m / 2} fill={d.color} stroke="#0006" strokeWidth={0.6} />
     default: return <><rect width={W} height={H} rx={1.5} fill={d.color} stroke="#0005" strokeWidth={0.6} />{d.text && <text x={W / 2} y={H / 2} fontSize={Math.min(H * 0.5, 12)} fill={inkOn(d.color)} textAnchor="middle" dominantBaseline="central">{d.text}</text>}</>
   }

@@ -172,6 +172,10 @@ input[type=checkbox] { width: 17px; height: 17px; margin: 0; accent-color: var(-
 .port-hit:hover { stroke: var(--accent); stroke-width: 2; }
 .port-hit.poor { fill: #14181a; fill-opacity: .72; }
 .port-hit.pending, .port-hit.end { stroke: var(--accent); stroke-width: 2.5; }
+.pass-hit { fill: var(--accent); fill-opacity: .12; stroke: var(--accent); stroke-width: 2; stroke-dasharray: 6 4; cursor: pointer; }
+.pass-hit:hover { fill-opacity: .3; }
+.pass-hit.on { fill-opacity: .35; stroke-dasharray: none; stroke-width: 3; }
+.through { justify-content: space-between; }
 .rubber { stroke: var(--accent); stroke-width: 3; stroke-dasharray: 7 5; pointer-events: none; }
 .tip { position: fixed; z-index: 40; max-width: 256px; pointer-events: none; background: #14181a; color: #f4f5f3; border-radius: 6px; padding: 8px 11px; display: grid; font-size: 14px; box-shadow: 0 4px 16px rgba(0, 0, 0, .3); }
 .welcome { position: absolute; left: 16px; bottom: 16px; width: 330px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 16px; display: grid; gap: 12px; }

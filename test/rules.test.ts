@@ -4,7 +4,7 @@ import { checkCable, connectProblem, monthlyCost, ownPower, rawTb, speedOf, supp
 import type { Device, Project } from '../src/model/types'
 
 const port = (type: string, speed = '') => makePorts({ n: 1, type, speed })[0]
-const cable = (p: Project, a: string, b: string) => p.cables.push({ id: uid(), a, b, type: '', color: '#000000', length: '', label: '', notes: '' })
+const cable = (p: Project, a: string, b: string) => p.cables.push({ id: uid(), a, b, type: '', color: '#000000', length: '', label: '', notes: '', via: [] })
 const link = (p: Project, from: Device, to: Device, n = 0) =>
   cable(p, from.ports.filter((x) => x.power === 'out')[n].id, to.ports.find((x) => x.power === 'in')!.id)
 
